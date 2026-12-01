@@ -1,0 +1,50 @@
+import type { Catalog, Category, Courier, Order, OrderDraft, PaymentMethod, Product, Settings, Zone } from '../domain/types.ts'
+
+export interface Snapshot {
+  ready: boolean
+  catalog: Catalog
+  /** Todos los pedidos, el más nuevo primero. */
+  orders: Order[]
+  /** Si la dueña inició sesión en el panel. */
+  authorized: boolean
+}
+
+/**
+ * Todo lo que la tienda y el panel le piden a los datos.
+ * Hoy lo cumple LocalStore, que guarda en el navegador para la demostración.
+ * En producción lo cumple un SupabaseStore con la misma forma, sin tocar las pantallas.
+ */
+export interface ShopStore {
+  readonly backend: 'local' | 'supabase'
+  subscribe(listener: () => void): () => void
+  getSnapshot(): Snapshot
+
+  // cliente
+  /** Crea el pedido con pago pendiente y devuelve lo necesario para cobrarlo. */
+  placeOrder(draft: OrderDraft, method: PaymentMethod): Promise<Order>
+  /** Solo en la demostración: simula la respuesta de la pasarela. */
+  settleDemoPayment(code: string, approved: boolean): Promise<Order>
+  findOrder(code: string): Order | null
+
+  // panel
+  signIn(email: string, password: string): Promise<void>
+  signOut(): Promise<void>
+  saveProduct(p: Product): Promise<void>
+  deleteProduct(id: string): Promise<void>
+  setProductActive(id: string, active: boolean): Promise<void>
+  saveCategory(c: Category): Promise<void>
+  deleteCategory(id: string): Promise<void>
+  reorderCategories(ids: string[]): Promise<void>
+  saveZone(z: Zone): Promise<void>
+  deleteZone(id: string): Promise<void>
+  saveCourier(c: Courier): Promise<void>
+  deleteCourier(id: string): Promise<void>
+  updateSettings(patch: Partial<Settings>): Promise<void>
+  advanceOrder(id: string): Promise<void>
+  cancelOrder(id: string): Promise<void>
+  assignCourier(id: string, courierId: string | null): Promise<void>
+  /** Solo en la demostración: vuelve a los datos de ejemplo. */
+  resetDemo(): Promise<void>
+}
+
+export class StoreError extends Error {}

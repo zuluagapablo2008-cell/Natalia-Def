@@ -1,0 +1,207 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { rememberCustomer, rememberOrder, savedCustomer, useCart } from '../../data/cart.tsx'
+import { useCatalog, useStore } from '../../data/hooks.tsx'
+import { paymentsAreReal, redirectToWompi } from '../../data/payments.ts'
+import { priceLines, subtotalOf } from '../../domain/pricing.ts'
+import { money } from '../../domain/util.ts'
+import type { Order, PaymentMethod } from '../../domain/types.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { Empty, Field, Sheet, Spinner } from '../../ui/kit.tsx'
+import { ProductImage } from '../../ui/ProductImage.tsx'
+
+const METHODS: { id: PaymentMethod; label: string; icon: 'card' | 'bank' | 'phone'; text: string }[] = [
+  { id: 'tarjeta', label: 'Tarjeta', icon: 'card', text: 'Crédito o débito' },
+  { id: 'pse', label: 'PSE', icon: 'bank', text: 'Desde tu banco' },
+  { id: 'nequi', label: 'Nequi', icon: 'phone', text: 'Desde la app' },
+]
+
+export function Checkout() {
+  const catalog = useCatalog()
+  const store = useStore()
+  const cart = useCart()
+  const nav = useNavigate()
+  const saved = savedCustomer()
+
+  const [name, setName] = useState(saved.name ?? '')
+  const [phone, setPhone] = useState(saved.phone ?? '')
+  const [email, setEmail] = useState(saved.email ?? '')
+  const [zoneId, setZoneId] = useState(saved.zoneId && catalog.zones.some(z => z.id === saved.zoneId) ? saved.zoneId : '')
+  const [address, setAddress] = useState(saved.address ?? '')
+  const [notes, setNotes] = useState(saved.notes ?? '')
+  const [method, setMethod] = useState<PaymentMethod>(paymentsAreReal ? 'wompi' : 'tarjeta')
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [fail, setFail] = useState('')
+  const [pending, setPending] = useState<Order | null>(null)
+
+  const { lines } = priceLines(cart.items, catalog)
+  const subtotal = subtotalOf(lines)
+  const zone = catalog.zones.find(z => z.id === zoneId)
+  const delivery = zone?.fee ?? 0
+  const total = subtotal + delivery
+
+  if (!lines.length && !pending) {
+    return (
+      <div className="wrap page-pad">
+        <Empty icon="cart" title="No hay nada para pagar" text="Tu carrito está vacío."
+          action={<Link className="btn btn-primary" to="/tienda">Ver productos</Link>} />
+      </div>
+    )
+  }
+
+  const validate = () => {
+    const e: Record<string, string> = {}
+    if (!name.trim()) e.name = 'Escribe tu nombre'
+    if (phone.replace(/\D/g, '').length < 7) e.phone = 'Escribe un celular válido'
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Revisa el correo'
+    if (!zoneId) e.zone = 'Elige tu zona'
+    if (!address.trim()) e.address = 'Escribe la dirección'
+    setErrors(e)
+    return !Object.keys(e).length
+  }
+
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault()
+    setFail('')
+    if (!validate()) return
+    setBusy(true)
+    try {
+      rememberCustomer({ name, phone, email, zoneId, address, notes })
+      const order = await store.placeOrder({ customer: { name, phone, email }, zoneId, address, notes, items: cart.items }, method)
+      rememberOrder(order.code)
+      if (paymentsAreReal) {
+        await redirectToWompi(order)
+        return
+      }
+      setPending(order)
+    } catch (e) {
+      setFail(e instanceof Error ? e.message : 'Algo salió mal. Intenta de nuevo.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const settle = async (approved: boolean) => {
+    if (!pending) return
+    setBusy(true)
+    const o = await store.settleDemoPayment(pending.code, approved)
+    setBusy(false)
+    if (approved) {
+      cart.clear()
+      setPending(null)
+      nav(`/pedido/${o.code}?nuevo=1`, { replace: true })
+    } else {
+      setPending(null)
+      setFail('El pago fue rechazado. Puedes intentarlo de nuevo con otro medio de pago.')
+    }
+  }
+
+  return (
+    <div className="wrap page-pad">
+      <Link to="/tienda" className="back"><Icon name="left" size={18} /> Seguir comprando</Link>
+      <h1 className="display h-page">Finalizar compra</h1>
+      <form className="co" onSubmit={submit} noValidate>
+        <div className="co-main">
+          <section className="co-card">
+            <h2 className="co-h"><span>1</span> Tus datos</h2>
+            <div className="grid-2">
+              <Field label="Nombre completo" error={errors.name}>
+                <input className="input" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />
+              </Field>
+              <Field label="Celular" error={errors.phone} hint="Te escribimos por aquí si hace falta">
+                <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} />
+              </Field>
+            </div>
+            <Field label="Correo" error={errors.email} hint="Opcional, para enviarte el comprobante">
+              <input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
+            </Field>
+          </section>
+
+          <section className="co-card">
+            <h2 className="co-h"><span>2</span> Entrega</h2>
+            <Field label="Zona" error={errors.zone}>
+              <select className="select" value={zoneId} onChange={e => setZoneId(e.target.value)}>
+                <option value="">Elige tu zona</option>
+                {catalog.zones.map(z => <option key={z.id} value={z.id}>{z.name} · domicilio {money(z.fee)}</option>)}
+              </select>
+            </Field>
+            <Field label="Dirección" error={errors.address}>
+              <input className="input" autoComplete="street-address" placeholder="Calle, número, apartamento" value={address} onChange={e => setAddress(e.target.value)} />
+            </Field>
+            <Field label="Indicaciones para el domiciliario" hint="Opcional">
+              <input className="input" placeholder="Torre, portería, a quién entregar" value={notes} onChange={e => setNotes(e.target.value)} />
+            </Field>
+            <p className="faint small co-hours"><Icon name="clock" size={15} /> {catalog.settings.hours}</p>
+          </section>
+
+          <section className="co-card">
+            <h2 className="co-h"><span>3</span> Pago</h2>
+            {paymentsAreReal ? (
+              <p className="muted">Al continuar te llevamos a Wompi para pagar con tarjeta, PSE, Nequi o Bancolombia.</p>
+            ) : (
+              <div className="pay-methods" role="radiogroup" aria-label="Medio de pago">
+                {METHODS.map(m => (
+                  <button type="button" key={m.id} role="radio" aria-checked={method === m.id} className={`pay-m ${method === m.id ? 'on' : ''}`} onClick={() => setMethod(m.id)}>
+                    <Icon name={m.icon} size={22} />
+                    <strong>{m.label}</strong>
+                    <span className="faint">{m.text}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            <p className="co-secure"><Icon name="shield" size={16} /> Pago procesado por Wompi de Bancolombia. No guardamos los datos de tu tarjeta.</p>
+          </section>
+        </div>
+
+        <aside className="co-side">
+          <div className="co-card co-summary">
+            <h2 className="co-h-plain">Tu pedido</h2>
+            <ul className="sum-list">
+              {lines.map(l => {
+                const p = catalog.products.find(x => x.id === l.productId)!
+                return (
+                  <li key={`${l.productId}:${l.presentationId}`}>
+                    <div className="sum-thumb"><ProductImage product={p} /><span>{l.qty}</span></div>
+                    <div className="sum-name"><strong>{l.name}</strong><span className="faint">{l.presentation}</span></div>
+                    <span className="num">{money(l.qty * l.unit)}</span>
+                  </li>
+                )
+              })}
+            </ul>
+            <dl className="sum-totals">
+              <div><dt>Subtotal</dt><dd className="num">{money(subtotal)}</dd></div>
+              <div><dt>Domicilio{zone ? ` · ${zone.name}` : ''}</dt><dd className="num">{zone ? money(delivery) : 'Elige tu zona'}</dd></div>
+              <div className="sum-total"><dt>Total</dt><dd className="num">{money(total)}</dd></div>
+            </dl>
+            {fail && <p className="co-fail"><Icon name="alert" size={17} /> {fail}</p>}
+            <button className="btn btn-accent btn-lg btn-block" type="submit" disabled={busy || !catalog.settings.open}>
+              {busy ? <Spinner /> : <>Pagar {money(total)}</>}
+            </button>
+            {!catalog.settings.open && <p className="faint small">La tienda no está recibiendo pedidos en este momento.</p>}
+          </div>
+        </aside>
+      </form>
+
+      <Sheet open={!!pending} onClose={() => setPending(null)} title="Pasarela de prueba">
+        {pending && (
+          <div className="demo-pay">
+            <p className="demo-note">
+              <Icon name="alert" size={17} />
+              <span>Esto es una simulación para mostrar la tienda. Cuando se conecte Wompi, aquí se abre el pago real.</span>
+            </p>
+            <div className="demo-amount">
+              <span className="faint">Total a pagar</span>
+              <strong className="num">{money(pending.total)}</strong>
+              <span className="faint">Pedido #{pending.num} · {METHODS.find(m => m.id === pending.payment.method)?.label}</span>
+            </div>
+            <button className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={() => settle(true)}>
+              {busy ? <Spinner /> : 'Aprobar pago'}
+            </button>
+            <button className="btn btn-ghost btn-block" disabled={busy} onClick={() => settle(false)}>Simular pago rechazado</button>
+          </div>
+        )}
+      </Sheet>
+    </div>
+  )
+}

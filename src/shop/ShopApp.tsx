@@ -1,0 +1,150 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BRAND, whatsappLink } from '../brand.ts'
+import { useCart } from '../data/cart.tsx'
+import { useCatalog } from '../data/hooks.tsx'
+import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
+import { Logo } from '../ui/Logo.tsx'
+import { CartDrawer } from './CartDrawer.tsx'
+import { Catalog } from './pages/Catalog.tsx'
+import { Checkout } from './pages/Checkout.tsx'
+import { Home } from './pages/Home.tsx'
+import { MyOrders } from './pages/MyOrders.tsx'
+import { OrderPage } from './pages/OrderPage.tsx'
+import { ProductPage } from './pages/ProductPage.tsx'
+
+function Header() {
+  const cart = useCart()
+  const { categories } = useCatalog()
+  const nav = useNavigate()
+  const [searching, setSearching] = useState(false)
+  const [q, setQ] = useState('')
+  const [bump, setBump] = useState(false)
+
+  useEffect(() => {
+    if (!cart.count) return
+    setBump(true)
+    const t = setTimeout(() => setBump(false), 400)
+    return () => clearTimeout(t)
+  }, [cart.count])
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!q.trim()) return
+    nav(`/tienda?q=${encodeURIComponent(q.trim())}`)
+    setSearching(false)
+  }
+
+  const sorted = categories.slice().sort((a, b) => a.position - b.position)
+
+  return (
+    <header className="hdr">
+      <div className="hdr-row wrap">
+        <Link to="/" aria-label={`${BRAND.name}, inicio`}><Logo /></Link>
+        <nav className="hdr-nav" aria-label="Categorías">
+          <NavLink to="/tienda" end>Todo</NavLink>
+          {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
+        </nav>
+        <div className="hdr-actions">
+          <button className="icon-btn" aria-label="Buscar" onClick={() => setSearching(s => !s)}><Icon name="search" /></button>
+          <button className={`cart-btn ${bump ? 'bump' : ''}`} onClick={() => cart.setOpen(true)} aria-label={`Carrito, ${cart.count} productos`}>
+            <Icon name="cart" />
+            {cart.count > 0 && <span className="cart-count">{cart.count}</span>}
+          </button>
+        </div>
+      </div>
+      {searching && (
+        <form className="hdr-search wrap" onSubmit={submit} role="search">
+          <Icon name="search" size={18} />
+          <input autoFocus className="input" placeholder="Busca salmón, camarón, kit de sushi" value={q} onChange={e => setQ(e.target.value)} />
+          <button type="submit" className="btn btn-primary btn-sm">Buscar</button>
+        </form>
+      )}
+      <nav className="hdr-chips" aria-label="Categorías">
+        <NavLink to="/tienda" end>Todo</NavLink>
+        {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
+      </nav>
+    </header>
+  )
+}
+
+function Footer() {
+  const { settings } = useCatalog()
+  return (
+    <footer className="ftr">
+      <div className="wrap ftr-grid">
+        <div>
+          <Logo light />
+          <p className="ftr-tag">{BRAND.tagline}. Productos del mar seleccionados, empacados al vacío y entregados en frío en {BRAND.city}.</p>
+        </div>
+        <div>
+          <h4>Tienda</h4>
+          <Link to="/tienda">Todos los productos</Link>
+          <Link to="/mis-pedidos">Mis pedidos</Link>
+        </div>
+        <div>
+          <h4>Contacto</h4>
+          <a href={whatsappLink('Hola, tengo una pregunta', settings.whatsapp)} target="_blank" rel="noreferrer">WhatsApp {BRAND.whatsappDisplay}</a>
+          <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+          <span>{settings.hours}</span>
+        </div>
+      </div>
+      <div className="wrap ftr-legal">
+        <span>© {new Date().getFullYear()} {BRAND.name}</span>
+        <span>Pagos seguros con Wompi</span>
+      </div>
+    </footer>
+  )
+}
+
+function ScrollTop() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
+}
+
+export function ShopApp() {
+  const { settings } = useCatalog()
+  const { pathname } = useLocation()
+  const inCheckout = pathname === '/pagar'
+  return (
+    <div className="shop">
+      <ScrollTop />
+      {!settings.open ? (
+        <div className="notice notice-closed">En este momento no estamos recibiendo pedidos. Puedes ver el catálogo y escribirnos por WhatsApp.</div>
+      ) : settings.notice ? (
+        <div className="notice"><Icon name="snow" size={15} /> {settings.notice}</div>
+      ) : null}
+      <Header />
+      <main className="shop-main">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/tienda" element={<Catalog />} />
+          <Route path="/categoria/:slug" element={<Catalog />} />
+          <Route path="/producto/:slug" element={<ProductPage />} />
+          <Route path="/pagar" element={<Checkout />} />
+          <Route path="/pedido/:code" element={<OrderPage />} />
+          <Route path="/mis-pedidos" element={<MyOrders />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </main>
+      <Footer />
+      <CartDrawer />
+      {!inCheckout && (
+        <a className="wa-float" href={whatsappLink('Hola, quiero hacer una pregunta sobre un producto', settings.whatsapp)} target="_blank" rel="noreferrer" aria-label="Escríbenos por WhatsApp">
+          <WhatsAppIcon size={26} />
+        </a>
+      )}
+    </div>
+  )
+}
+
+function NotFound() {
+  return (
+    <div className="wrap page-pad center-col">
+      <h1 className="display h-page">No encontramos esta página</h1>
+      <p className="muted">Puede que el enlace esté mal escrito o que el producto ya no esté.</p>
+      <Link className="btn btn-primary" to="/tienda">Ver productos</Link>
+    </div>
+  )
+}

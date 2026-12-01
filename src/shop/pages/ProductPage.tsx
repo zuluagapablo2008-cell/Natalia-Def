@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { useCart } from '../../data/cart.tsx'
+import { useCatalog } from '../../data/hooks.tsx'
+import { sellable } from '../../domain/pricing.ts'
+import { money } from '../../domain/util.ts'
+import { Icon } from '../../ui/Icon.tsx'
+import { Empty, Stepper } from '../../ui/kit.tsx'
+import { ProductImage } from '../../ui/ProductImage.tsx'
+import { ProductCard } from '../ProductCard.tsx'
+
+export function ProductPage() {
+  const catalog = useCatalog()
+  const cart = useCart()
+  const { slug } = useParams()
+  const product = catalog.products.find(p => p.slug === slug)
+  const [presId, setPresId] = useState<string | null>(null)
+  const [qty, setQty] = useState(1)
+  const [img, setImg] = useState(0)
+
+  if (!product || !sellable(product, catalog)) {
+    return (
+      <div className="wrap page-pad">
+        <Empty icon="box" title="Este producto no está disponible" text="Puede que se haya agotado por hoy."
+          action={<Link className="btn btn-primary" to="/tienda">Ver otros productos</Link>} />
+      </div>
+    )
+  }
+
+  const pres = product.presentations.find(p => p.id === presId) ?? product.presentations[0]
+  const category = catalog.categories.find(c => c.id === product.categoryId)
+  const related = catalog.products.filter(p => p.id !== product.id && p.categoryId === product.categoryId && sellable(p, catalog)).slice(0, 4)
+  const photos = Math.max(1, product.images.length)
+
+  const add = () => {
+    cart.add(product.id, pres.id, qty)
+    cart.setOpen(true)
+    setQty(1)
+  }
+
+  return (
+    <div className="wrap page-pad">
+      <nav className="crumbs" aria-label="Ruta">
+        <Link to="/">Inicio</Link><Icon name="right" size={14} />
+        {category && <><Link to={`/categoria/${category.slug}`}>{category.name}</Link><Icon name="right" size={14} /></>}
+        <span>{product.name}</span>
+      </nav>
+      <div className="pd">
+        <div className="pd-gallery">
+          <div className="pd-main"><ProductImage product={product} index={img} /></div>
+          {photos > 1 && (
+            <div className="pd-thumbs">
+              {product.images.map((_, i) => (
+                <button key={i} className={i === img ? 'on' : ''} onClick={() => setImg(i)} aria-label={`Foto ${i + 1}`}>
+                  <ProductImage product={product} index={i} />
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="pd-info">
+          {category && <span className="eyebrow">{category.name}</span>}
+          <h1 className="display pd-title">{product.name}</h1>
+          <div className="pd-price num">{money(pres.price)}</div>
+          <p className="pd-desc">{product.description}</p>
+
+          {product.presentations.length > 1 && (
+            <div className="pd-block">
+              <span className="field-label">Presentación</span>
+              <div className="pres-list" role="radiogroup" aria-label="Presentación">
+                {product.presentations.map(p => (
+                  <button key={p.id} role="radio" aria-checked={p.id === pres.id} className={`pres ${p.id === pres.id ? 'on' : ''}`} onClick={() => setPresId(p.id)}>
+                    <strong>{p.label}</strong>
+                    <span className="num">{money(p.price)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="pd-buy">
+            <Stepper value={qty} onChange={v => setQty(Math.max(1, v))} />
+            <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!catalog.settings.open}>
+              <Icon name="cart" size={19} /> Agregar · <span className="num">{money(pres.price * qty)}</span>
+            </button>
+          </div>
+          {!catalog.settings.open && <p className="faint">La tienda no está recibiendo pedidos en este momento.</p>}
+
+          <ul className="pd-perks">
+            <li><Icon name="snow" size={18} /><span><strong>Cadena de frío</strong> desde nuestra bodega hasta tu puerta.</span></li>
+            <li><Icon name="truck" size={18} /><span><strong>Domicilio por zona</strong> calculado al pagar.</span></li>
+            <li><Icon name="shield" size={18} /><span><strong>Pago seguro</strong> con tarjeta, PSE o Nequi.</span></li>
+          </ul>
+        </div>
+      </div>
+
+      {related.length > 0 && (
+        <section className="section">
+          <div className="sec-head"><h2 className="display h-sec">También te puede gustar</h2></div>
+          <div className="pgrid">{related.map(p => <ProductCard key={p.id} product={p} />)}</div>
+        </section>
+      )}
+
+      <div className="pd-sticky">
+        <div>
+          <span className="faint small">{pres.label}</span>
+          <strong className="num">{money(pres.price * qty)}</strong>
+        </div>
+        <button className="btn btn-accent" onClick={add} disabled={!catalog.settings.open}>Agregar al carrito</button>
+      </div>
+    </div>
+  )
+}
