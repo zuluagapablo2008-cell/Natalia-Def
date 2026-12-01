@@ -25,7 +25,6 @@ export function Home() {
             <p className="hero-text">{BRAND.heroText}</p>
             <div className="hero-cta">
               <Link to="/tienda" className="btn btn-accent btn-lg">Comprar ahora <Icon name="right" size={18} /></Link>
-              <Link to="/categoria/sushi-en-casa" className="btn btn-ghost btn-lg hero-ghost">Kit de sushi</Link>
             </div>
             <ul className="hero-trust">
               <li><Icon name="snow" size={18} /> Entrega en frío</li>
