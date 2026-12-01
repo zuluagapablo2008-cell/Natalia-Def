@@ -7,6 +7,7 @@ import { isPaid } from '../domain/orders.ts'
 import { Icon, type IconName } from '../ui/Icon.tsx'
 import { Field, Spinner } from '../ui/kit.tsx'
 import { Logo } from '../ui/Logo.tsx'
+import { inPreview, previewGo } from '../preview/nav.ts'
 import { Delivery } from './Delivery.tsx'
 import { Orders } from './Orders.tsx'
 import { Products } from './Products.tsx'
@@ -105,7 +106,7 @@ export function AdminApp() {
           ))}
         </nav>
         <div className="adm-side-foot">
-          <a href="/" target="_blank" rel="noreferrer"><Icon name="external" size={18} /> Ver tienda</a>
+          <a href="/" target="_blank" rel="noreferrer" onClick={e => { if (inPreview()) { e.preventDefault(); previewGo('tienda') } }}><Icon name="external" size={18} /> Ver tienda</a>
           <button onClick={() => store.signOut()}><Icon name="logout" size={18} /> Salir</button>
         </div>
       </aside>
@@ -115,7 +116,7 @@ export function AdminApp() {
           <Logo />
           <div className="adm-top-actions">
             <span className={`adm-status ${snap.catalog.settings.open ? 'on' : ''}`}>{snap.catalog.settings.open ? 'Tienda abierta' : 'Tienda cerrada'}</span>
-            <a className="icon-btn" href="/" target="_blank" rel="noreferrer" aria-label="Ver tienda"><Icon name="external" /></a>
+            <a className="icon-btn" href="/" target="_blank" rel="noreferrer" aria-label="Ver tienda" onClick={e => { if (inPreview()) { e.preventDefault(); previewGo('tienda') } }}><Icon name="external" /></a>
           </div>
         </header>
         {store.backend === 'local' && (
