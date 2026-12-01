@@ -1,11 +1,12 @@
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore, type ReactNode } from 'react'
 import { LocalStore } from './localStore.ts'
+import { SupabaseStore, supabaseConfigured } from './supabaseStore.ts'
 import type { ShopStore } from './store.ts'
 
 let singleton: ShopStore | null = null
-/** Hoy siempre LocalStore. Cuando se configure Supabase, aquí se elige SupabaseStore. */
+/** Con las variables de Supabase usa la base de datos real. Sin ellas, la demostración en el navegador. */
 export function getStore(): ShopStore {
-  singleton ??= new LocalStore()
+  singleton ??= supabaseConfigured ? new SupabaseStore() : new LocalStore()
   return singleton
 }
 

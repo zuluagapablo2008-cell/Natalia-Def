@@ -22,7 +22,7 @@ const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/ajustes', label: 'Ajustes', icon: 'settings' },
 ]
 
-function Login() {
+function Login({ error: connError }: { error: string | null }) {
   const store = useStore()
   const demo = store.backend === 'local'
   const [email, setEmail] = useState(demo ? DEMO_LOGIN.email : '')
@@ -48,7 +48,7 @@ function Login() {
         </div>
         <Field label="Correo"><input className="input" type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></Field>
         <Field label="Contraseña"><input className="input" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-        {error && <p className="field-msg">{error}</p>}
+        {(error || connError) && <p className="field-msg">{error || connError}</p>}
         <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? <Spinner /> : 'Entrar'}</button>
         {demo && <p className="login-demo">Demostración: el correo y la contraseña ya están escritos.</p>}
       </form>
@@ -90,7 +90,8 @@ export function AdminApp() {
   const newCount = paid.filter(o => o.status === 'recibido').length
   useNewOrderAlert(newCount, paid[0]?.num ?? 0)
 
-  if (!snap.authorized) return <Login />
+  if (!snap.ready) return <div className="login"><Spinner /></div>
+  if (!snap.authorized) return <Login error={snap.error} />
 
   return (
     <div className="adm">

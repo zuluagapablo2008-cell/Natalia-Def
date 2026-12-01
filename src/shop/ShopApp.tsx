@@ -3,7 +3,9 @@ import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-ro
 import { BRAND, whatsappLink } from '../brand.ts'
 import { useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
+import { useSnapshot } from '../data/hooks.tsx'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
+import { Spinner } from '../ui/kit.tsx'
 import { Logo } from '../ui/Logo.tsx'
 import { CartDrawer } from './CartDrawer.tsx'
 import { Catalog } from './pages/Catalog.tsx'
@@ -104,7 +106,8 @@ function ScrollTop() {
 }
 
 export function ShopApp() {
-  const { settings } = useCatalog()
+  const snap = useSnapshot()
+  const { settings } = snap.catalog
   const { pathname } = useLocation()
   const inCheckout = pathname === '/pagar'
   return (
@@ -116,7 +119,9 @@ export function ShopApp() {
         <div className="notice"><Icon name="snow" size={15} /> {settings.notice}</div>
       ) : null}
       <Header />
+      {snap.error && <div className="notice notice-closed">{snap.error}</div>}
       <main className="shop-main">
+        {!snap.ready ? <div className="wrap page-pad center-col"><Spinner /></div> : (
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/tienda" element={<Catalog />} />
@@ -127,6 +132,7 @@ export function ShopApp() {
           <Route path="/mis-pedidos" element={<MyOrders />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        )}
       </main>
       <Footer />
       <CartDrawer />

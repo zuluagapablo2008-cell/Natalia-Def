@@ -1,17 +1,31 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { BRAND, whatsappLink } from '../../brand.ts'
-import { useCatalog, useSnapshot } from '../../data/hooks.tsx'
+import { useCatalog, useSnapshot, useStore } from '../../data/hooks.tsx'
 import { FLOW, STATUS_LABEL, STATUS_NOTE } from '../../domain/orders.ts'
 import { fmtDateTime, money } from '../../domain/util.ts'
 import { Icon, WhatsAppIcon } from '../../ui/Icon.tsx'
-import { Empty } from '../../ui/kit.tsx'
+import { Empty, Spinner } from '../../ui/kit.tsx'
 
 export function OrderPage() {
   const { code = '' } = useParams()
   const [params] = useSearchParams()
   const snap = useSnapshot()
   const { settings } = useCatalog()
+  const store = useStore()
   const order = snap.orders.find(o => o.code === code.toUpperCase())
+  const [checked, setChecked] = useState(false)
+  const done = order && (order.status === 'entregado' || order.status === 'cancelado' || order.payment.status === 'rechazado')
+
+  useEffect(() => {
+    let alive = true
+    store.loadOrder(code).finally(() => { if (alive) setChecked(true) })
+    if (done) return () => { alive = false }
+    const t = setInterval(() => { void store.loadOrder(code) }, 15000)
+    return () => { alive = false; clearInterval(t) }
+  }, [store, code, done])
+
+  if (!order && !checked) return <div className="wrap page-pad center-col"><Spinner /></div>
 
   if (!order) {
     return (

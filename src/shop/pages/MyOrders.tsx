@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { myOrders } from '../../data/cart.tsx'
-import { useSnapshot } from '../../data/hooks.tsx'
+import { useSnapshot, useStore } from '../../data/hooks.tsx'
 import { STATUS_LABEL } from '../../domain/orders.ts'
 import { fmtDateTime, money } from '../../domain/util.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -9,6 +9,8 @@ import { Empty } from '../../ui/kit.tsx'
 
 export function MyOrders() {
   const snap = useSnapshot()
+  const store = useStore()
+  useEffect(() => { myOrders().forEach(c => { void store.loadOrder(c) }) }, [store])
   const nav = useNavigate()
   const [code, setCode] = useState('')
   const mine = myOrders()

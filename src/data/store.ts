@@ -7,6 +7,8 @@ export interface Snapshot {
   orders: Order[]
   /** Si la dueña inició sesión en el panel. */
   authorized: boolean
+  /** Problema de conexión para mostrar en pantalla. */
+  error: string | null
 }
 
 /**
@@ -25,6 +27,8 @@ export interface ShopStore {
   /** Solo en la demostración: simula la respuesta de la pasarela. */
   settleDemoPayment(code: string, approved: boolean): Promise<Order>
   findOrder(code: string): Order | null
+  /** Trae el pedido actualizado. En la demostración ya está en memoria. */
+  loadOrder(code: string): Promise<Order | null>
 
   // panel
   signIn(email: string, password: string): Promise<void>

@@ -56,6 +56,8 @@ export interface Settings {
   minOrder: number
   /** WhatsApp que recibe avisos y donde escriben los clientes. */
   whatsapp: string
+  /** Pagos de prueba activos: se aprueban sin cobrar. Se apaga al conectar Wompi. */
+  demoPayments?: boolean
 }
 
 export type OrderStatus = 'recibido' | 'preparacion' | 'enviado' | 'entregado' | 'cancelado'

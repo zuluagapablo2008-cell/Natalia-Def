@@ -65,6 +65,13 @@ export function SettingsPage() {
         <div><button className="btn btn-primary" disabled={!dirty} onClick={save}>Guardar cambios</button></div>
       </section>
 
+      {store.backend === 'supabase' && s.demoPayments && (
+        <section className="panel">
+          <h2 className="panel-title">Pagos de prueba activos</h2>
+          <p className="faint">Los pedidos se aprueban sin cobrar, para probar la tienda. Se apagan al conectar Wompi, antes de abrir al público.</p>
+        </section>
+      )}
+
       {store.backend === 'local' && (
         <section className="panel">
           <h2 className="panel-title">Demostración</h2>

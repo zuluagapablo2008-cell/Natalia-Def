@@ -35,16 +35,42 @@ npm test
 npm run build
 ```
 
+## Conectar Supabase
+
+Sin las variables de Supabase la tienda usa la demostración. Con ellas usa la base de datos real.
+
+1. Crea el proyecto en supabase.com, a nombre del negocio o de Kairo Escala.
+2. En **SQL Editor** ejecuta completo `supabase/schema.sql`. Se puede volver a ejecutar sin perder datos.
+3. Si quieres arrancar con los productos y zonas de ejemplo, ejecuta también `supabase/datos-ejemplo.sql`.
+4. En **Authentication, Users, Add user** crea a la dueña con su correo y una contraseña,
+   marcando que el correo ya está confirmado. Después, en SQL Editor:
+   ```sql
+   insert into public.owners (user_id)
+   select id from auth.users where email = 'CORREO-DE-LA-DUENA';
+   ```
+5. En **Project Settings, API** copia la URL del proyecto y la llave publicable.
+   Ponlas en `.env.local` siguiendo `.env.example`, o en las variables de entorno de Vercel.
+
+Qué queda protegido:
+- El catálogo lo lee cualquiera. Los costos, los domiciliarios y los pedidos solo los ve la dueña.
+- El cliente no escribe en las tablas. Crea el pedido con una función que toma los precios del catálogo,
+  así nadie puede cambiar el precio desde el navegador.
+- La dueña cambia el estado y el domiciliario de un pedido, pero no lo que se pagó.
+- Mientras no esté Wompi, los pagos de prueba se aprueban sin cobrar. Se apagan al conectar Wompi.
+
+Para probar la base de datos en un Postgres local, sin Supabase:
+
+```bash
+bash scripts/probar-base-de-datos.sh
+```
+
 ## Qué falta para salir a producción
 
-1. **Supabase.** Base de datos, inicio de sesión de la dueña y fotos.
-   La tienda y el panel hablan con los datos a través de `src/data/store.ts`.
-   Hoy lo cumple `LocalStore`, y se agrega un `SupabaseStore` con la misma forma sin tocar las pantallas.
-2. **Wompi real.** Con `VITE_WOMPI_PUBLIC_KEY` la tienda manda al cliente al checkout de Wompi.
+1. **Wompi real.** Con `VITE_WOMPI_PUBLIC_KEY` la tienda manda al cliente al checkout de Wompi.
    La firma la calcula `api/wompi-firma.ts` con `WOMPI_INTEGRITY_SECRET` en Vercel.
-   Falta el webhook de Wompi que marca el pedido como pagado en la base de datos.
-3. **Marca final** con el manual de marca.
-4. **Dominio** y publicación en Vercel.
+   Falta el webhook que marca el pedido como pagado y apagar los pagos de prueba.
+2. **Marca final** con el manual de marca.
+3. **Dominio** y publicación en Vercel.
 
 ## Estructura
 
@@ -53,10 +79,11 @@ src/
   brand.ts            nombre, textos y contacto de la marca
   index.css           colores, tipografía y piezas compartidas
   domain/             reglas del negocio sin pantallas: precios, pedidos, reportes, datos de ejemplo
-  data/               dónde se guardan los datos, carrito y pagos
+  data/               dónde se guardan los datos: demostración o Supabase, carrito y pagos
   shop/               la tienda
   admin/              el panel
   ui/                 íconos, logo, foto de producto y componentes
+supabase/             esquema de la base de datos, datos de ejemplo y sus pruebas
 api/wompi-firma.ts    función de Vercel para la firma de Wompi
 tests/                pruebas de la lógica del negocio
 ```

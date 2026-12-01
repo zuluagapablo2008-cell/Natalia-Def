@@ -69,6 +69,7 @@ export class LocalStore implements ShopStore {
       catalog: doc.catalog,
       orders: doc.orders.slice().sort((a, b) => b.num - a.num),
       authorized: this.authorized(),
+      error: null,
     }
   }
 
@@ -158,6 +159,8 @@ export class LocalStore implements ShopStore {
     const c = code.trim().toUpperCase()
     return this.snap.orders.find(o => o.code === c) ?? null
   }
+
+  async loadOrder(code: string) { return this.findOrder(code) }
 
   // ------------------------------------------------------------------ panel
 

@@ -30,6 +30,7 @@ function useMinuteTick() {
 
 function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
   const store = useStore()
+  const toast = useToast()
   const { catalog } = useSnapshot()
   const [busy, setBusy] = useState(false)
   const courier = catalog.couriers.find(c => c.id === o.courierId)
@@ -38,7 +39,7 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
 
   const next = async () => {
     setBusy(true)
-    await store.advanceOrder(o.id)
+    try { await store.advanceOrder(o.id) } catch (e) { toast(e instanceof Error ? e.message : 'No se pudo guardar') }
     setBusy(false)
   }
 
