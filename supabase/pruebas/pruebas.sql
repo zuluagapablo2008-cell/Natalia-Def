@@ -7,6 +7,16 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a
                                           ('00000000-0000-0000-0000-00000000000b', 'otro@prueba.co');
 insert into public.owners (user_id) values ('00000000-0000-0000-0000-00000000000a');
 
+-- Cuántas filas ve el rol actual. -1 si ni siquiera puede consultar la tabla.
+create or replace function public._visibles(t text) returns int language plpgsql as $$
+declare n int;
+begin
+  execute format('select count(*) from public.%I', t) into n;
+  return n;
+exception when insufficient_privilege then return -1;
+end $$;
+grant execute on function public._visibles(text) to anon, authenticated;
+
 -- ------------------------------------------------------------ como cliente
 set role anon;
 reset request.jwt.claim.sub;
@@ -19,10 +29,9 @@ begin
   if n = 0 then raise exception 'FALLA: el cliente no ve productos'; end if;
 
   -- No ve costos, domiciliarios ni pedidos
-  select count(*) into n from public.product_costs;
-  if n <> 0 then raise exception 'FALLA: el cliente ve costos'; end if;
-  select count(*) into n from public.couriers;
-  if n <> 0 then raise exception 'FALLA: el cliente ve domiciliarios'; end if;
+  if public._visibles('product_costs') > 0 then raise exception 'FALLA: el cliente ve costos'; end if;
+  if public._visibles('couriers') > 0 then raise exception 'FALLA: el cliente ve domiciliarios'; end if;
+  if public._visibles('orders') > 0 then raise exception 'FALLA: el cliente ve pedidos'; end if;
 
   -- Crea un pedido: el precio lo pone la base, aunque el navegador mande otro
   o := public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado",
@@ -106,10 +115,8 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$
 declare n int;
 begin
-  select count(*) into n from public.orders;
-  if n <> 0 then raise exception 'FALLA: un usuario cualquiera ve pedidos'; end if;
-  select count(*) into n from public.product_costs;
-  if n <> 0 then raise exception 'FALLA: un usuario cualquiera ve costos'; end if;
+  if public._visibles('orders') > 0 then raise exception 'FALLA: un usuario cualquiera ve pedidos'; end if;
+  if public._visibles('product_costs') > 0 then raise exception 'FALLA: un usuario cualquiera ve costos'; end if;
   update public.products set active = false;
   if found then raise exception 'FALLA: un usuario cualquiera apagó productos'; end if;
   begin

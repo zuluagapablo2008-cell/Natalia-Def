@@ -167,6 +167,15 @@ drop policy if exists orders_owner_update on public.orders;
 create policy orders_owner_update on public.orders for update to authenticated
   using ((select public.is_owner())) with check ((select public.is_owner()));
 
+-- Permisos explícitos, para que funcione aunque el proyecto no exponga las tablas nuevas por su cuenta.
+-- Quién puede ver o cambiar cada fila lo deciden las reglas de arriba.
+grant usage on schema public to anon, authenticated;
+grant select on public.settings, public.categories, public.products, public.zones to anon, authenticated;
+grant insert, update, delete on public.categories, public.products, public.zones to authenticated;
+grant select, insert, update, delete on public.product_costs, public.couriers to authenticated;
+grant update on public.settings to authenticated;
+grant select on public.orders to authenticated;
+
 -- Defensa extra: nadie crea ni borra pedidos directo, ni toca la lista de dueñas, ni sus columnas de pago.
 revoke all on public.owners from anon, authenticated;
 revoke insert, delete, truncate on public.orders from anon, authenticated;

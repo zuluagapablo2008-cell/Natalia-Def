@@ -20,7 +20,12 @@ if [ "$(id -u)" = 0 ]; then chown -R postgres "$DIR"; RUN=(runuser -u postgres -
 psql() { "${RUN[@]}" "$BIN/psql" -h "$DIR" -p $PORT -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 
 quiet() { PGOPTIONS="-c client_min_messages=warning" psql "$@"; }
-quiet -f supabase/pruebas/imitar-supabase.sql
+# SIN_PERMISOS=1 imita un proyecto que no expone las tablas nuevas por su cuenta.
+if [ -n "${SIN_PERMISOS:-}" ]; then
+  grep -v '^alter default privileges' supabase/pruebas/imitar-supabase.sql | quiet
+else
+  quiet -f supabase/pruebas/imitar-supabase.sql
+fi
 quiet -f supabase/schema.sql
 quiet -f supabase/schema.sql   # dos veces: debe poder volver a ejecutarse
 quiet -f supabase/datos-ejemplo.sql
