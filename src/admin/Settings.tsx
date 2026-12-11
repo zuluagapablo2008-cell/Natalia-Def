@@ -220,6 +220,13 @@ export function SettingsPage() {
         </div>
       </Section>
 
+      <Section title="Correos al cliente" text="Al cliente le llegan dos correos: el comprobante de compra cuando se aprueba el pago, y un aviso cuando el domiciliario marca el pedido como entregado.">
+        <div className="set-info">
+          <Icon name="alert" size={17} />
+          <span>Los correos se activan cuando la tienda tenga su dominio propio, como pedidos@tumarca.co. Mientras tanto, los pedidos funcionan igual.</span>
+        </div>
+      </Section>
+
       <Section title="Envíos y devoluciones" text="Se muestra en una página propia, con enlace en el pie de la tienda.">
         <textarea className="textarea set-long" maxLength={4000} value={form.policies} onChange={e => set('policies', e.target.value)}
           placeholder="Por ejemplo cuándo entregas, cómo viajan los productos y qué pasa si algo llega mal" />

@@ -273,3 +273,7 @@ body:has(.adm), body:has(.login) { background: #f3f0eb; }
 .od-invoice-form { display: flex; gap: 8px; }
 .od-invoice-form .input { min-height: 38px; }
 .od-invoice-done { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.dv-link { display: flex; flex-direction: column; gap: 10px; background: var(--surface-2); padding: 14px; border-radius: var(--r); }
+.dv-link-head { display: flex; flex-direction: column; }
+.dv-url { font-size: 12.5px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; word-break: break-all; color: var(--ink-2); }
+.dv-link-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }

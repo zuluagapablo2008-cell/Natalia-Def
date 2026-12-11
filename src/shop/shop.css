@@ -271,3 +271,5 @@
 .co-check > span { display: flex; flex-direction: column; }
 .track-invoice { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
 .track-invoice svg { flex: none; margin-top: 2px; color: var(--brand); }
+.doc-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 560px) { .doc-choice { grid-template-columns: 1fr; } }

@@ -17,6 +17,9 @@
 --   * demo_payments permite aprobar pagos sin cobrar, para probar. Se apaga al conectar Wompi.
 --   * El inventario solo lo ve la dueña. La tienda solo sabe si algo está disponible o agotado.
 --     Se descuenta al aprobarse el pago y se devuelve si el pedido se cancela.
+--   * Cada domiciliario entra con un enlace privado y solo ve y marca los pedidos asignados a él.
+--   * Al aprobarse el pago y al entregarse el pedido, la base de datos avisa a la tienda en Vercel
+--     para que le mande el correo al cliente. Se configura en private.notify_config.
 -- =============================================================================
 
 create extension if not exists pgcrypto;
@@ -111,6 +114,12 @@ create table if not exists public.couriers (
   name  text not null check (char_length(name) between 1 and 80),
   phone text not null check (char_length(phone) between 7 and 20)
 );
+-- Enlace privado del domiciliario: /domiciliario/<access_token>. La dueña lo cambia si alguien deja de trabajar.
+alter table public.couriers add column if not exists access_token text not null
+  default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+do $$ begin
+  alter table public.couriers add constraint couriers_access_token_key unique (access_token);
+exception when duplicate_object or duplicate_table then null; end $$;
 
 -- ------------------------------------------------------------------ pedidos --
 create table if not exists public.orders (
@@ -315,7 +324,8 @@ begin
   if not s.open then raise exception 'La tienda no está recibiendo pedidos en este momento.'; end if;
   if v_name = '' then raise exception 'Escribe tu nombre.'; end if;
   if char_length(regexp_replace(v_phone, '\D', '', 'g')) < 7 then raise exception 'Escribe un celular válido.'; end if;
-  if v_email <> '' and v_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'Revisa tu correo.'; end if;
+  if v_email = '' then raise exception 'Escribe tu correo: ahí te llega el comprobante.'; end if;
+  if v_email !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'Revisa tu correo.'; end if;
   select * into z from public.zones where id = p ->> 'zoneId';
   if not found then raise exception 'Elige tu zona de entrega.'; end if;
   if v_addr = '' then raise exception 'Escribe la dirección de entrega.'; end if;
@@ -516,6 +526,106 @@ grant execute on function public.place_order(jsonb, text) to anon, authenticated
 grant execute on function public.get_order(text) to anon, authenticated;
 grant execute on function public.demo_settle_payment(text, boolean) to anon, authenticated;
 grant execute on function public.is_owner() to anon, authenticated;
+
+-- ------------------------------------------------------------- domiciliarios --
+-- Lo que ve el domiciliario con su enlace: sus pedidos pendientes y los que entregó en las últimas horas.
+create or replace function public.courier_session(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare c public.couriers;
+begin
+  select * into c from public.couriers where access_token = p_token and char_length(p_token) >= 32;
+  if not found then raise exception 'Este enlace ya no sirve. Pídele uno nuevo a la tienda.' using errcode = '28000'; end if;
+  return jsonb_build_object(
+    'courier', jsonb_build_object('id', c.id, 'name', c.name),
+    'store', (select jsonb_build_object('name', store_name, 'whatsapp', whatsapp, 'city', city) from public.settings where id = 1),
+    'orders', (select coalesce(jsonb_agg(public._customer_order(o) order by o.num), '[]'::jsonb)
+               from public.orders o
+               where o.courier_id = c.id and o.payment_status = 'aprobado'
+                 and (o.status in ('recibido', 'preparacion', 'enviado')
+                      or (o.status = 'entregado' and o.updated_at > now() - interval '18 hours'))));
+end $$;
+
+-- El domiciliario marca que salió con el pedido o que lo entregó.
+create or replace function public.courier_update(p_token text, p_order uuid, p_action text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare c public.couriers; o public.orders; v_next text;
+begin
+  select * into c from public.couriers where access_token = p_token and char_length(p_token) >= 32;
+  if not found then raise exception 'Este enlace ya no sirve. Pídele uno nuevo a la tienda.' using errcode = '28000'; end if;
+  select * into o from public.orders where id = p_order and courier_id = c.id and payment_status = 'aprobado' for update;
+  if not found then raise exception 'Este pedido ya no está asignado a ti.'; end if;
+  if p_action = 'salio' then
+    if o.status not in ('recibido', 'preparacion') then raise exception 'Este pedido ya salió.'; end if;
+    v_next := 'enviado';
+  elsif p_action = 'entregado' then
+    if o.status <> 'enviado' then raise exception 'Primero marca que saliste con el pedido.'; end if;
+    v_next := 'entregado';
+  else
+    raise exception 'Acción inválida.';
+  end if;
+  update public.orders
+    set status = v_next, history = history || jsonb_build_array(jsonb_build_object('status', v_next, 'at', now(), 'by', c.name))
+    where id = o.id returning * into o;
+  return public._customer_order(o);
+end $$;
+
+revoke all on function public.courier_session(text) from public;
+revoke all on function public.courier_update(text, uuid, text) from public;
+grant execute on function public.courier_session(text) to anon, authenticated;
+grant execute on function public.courier_update(text, uuid, text) to anon, authenticated;
+
+-- ------------------------------------------------------------ correos al cliente --
+-- La base de datos le avisa a la función api/correo de Vercel, y esa función manda el correo.
+-- Para activarlo, una sola vez en el SQL Editor:
+--   update private.notify_config set url = 'https://TU-TIENDA.vercel.app/api/correo' where id = 1;
+--   select secret from private.notify_config;   -- y ese valor va en Vercel como NOTIFY_SECRET
+do $$ begin
+  create extension if not exists pg_net;
+exception when others then
+  raise notice 'pg_net no está disponible: los correos quedan apagados hasta activarlo.';
+end $$;
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create table if not exists private.notify_config (
+  id     smallint primary key default 1 check (id = 1),
+  url    text not null default '',
+  secret text not null default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')
+);
+insert into private.notify_config (id) values (1) on conflict (id) do nothing;
+revoke all on private.notify_config from public, anon, authenticated;
+
+create or replace function public._orders_notify() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare cfg private.notify_config; v_kind text;
+begin
+  if new.payment_status = 'aprobado' and old.payment_status <> 'aprobado' then v_kind := 'pago';
+  elsif new.status = 'entregado' and old.status <> 'entregado' and new.payment_status = 'aprobado' then v_kind := 'entrega';
+  else return null;
+  end if;
+  if coalesce(new.customer_email, '') = '' then return null; end if;
+  select * into cfg from private.notify_config where id = 1;
+  if cfg.url is null or cfg.url = '' then return null; end if;
+  begin
+    perform net.http_post(
+      url := cfg.url,
+      body := jsonb_build_object(
+        'kind', v_kind,
+        'order', public._customer_order(new),
+        'store', (select jsonb_build_object('name', store_name, 'whatsapp', whatsapp, 'email', email, 'city', city, 'address', address)
+                  from public.settings where id = 1)),
+      headers := jsonb_build_object('Content-Type', 'application/json', 'x-notify-secret', cfg.secret));
+  exception when others then
+    -- Un problema con el correo nunca puede frenar un pedido.
+    raise warning 'No se pudo avisar para el correo del pedido %: %', new.num, sqlerrm;
+  end;
+  return null;
+end $$;
+
+drop trigger if exists orders_notify on public.orders;
+create trigger orders_notify after update on public.orders
+  for each row execute function public._orders_notify();
+revoke all on function public._orders_notify() from public, anon, authenticated;
 
 -- ------------------------------------------------------------------- fotos --
 insert into storage.buckets (id, name, public) values ('productos', 'productos', true)

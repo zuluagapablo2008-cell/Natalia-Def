@@ -43,7 +43,18 @@ export interface Courier {
   id: string
   name: string
   phone: string
+  /** Clave de su enlace privado. Solo la ve la dueña. */
+  token?: string
 }
+
+/** Lo que ve un domiciliario con su enlace. */
+export interface CourierSession {
+  courier: { id: string; name: string }
+  store: { name: string; whatsapp: string; city: string }
+  orders: Order[]
+}
+
+export type CourierAction = 'salio' | 'entregado'
 
 export interface Settings {
   /** Si está cerrada, la tienda se puede ver pero no recibe pedidos. */
@@ -161,6 +172,8 @@ export interface Customer {
 export interface StatusEvent {
   status: OrderStatus
   at: string
+  /** Quién lo marcó, cuando fue un domiciliario. */
+  by?: string
 }
 
 export interface Order {

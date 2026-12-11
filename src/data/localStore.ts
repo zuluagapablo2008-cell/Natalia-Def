@@ -1,10 +1,11 @@
 import { applyOrderStock, soldOutKeys } from '../domain/inventory.ts'
-import { advance, cancel, canCancel } from '../domain/orders.ts'
+import { advance, cancel, canCancel, courierStep } from '../domain/orders.ts'
 import { DraftError, quoteDraft } from '../domain/pricing.ts'
 import { seedCatalog, seedOrders } from '../domain/seed.ts'
 import { shortCode, uid } from '../domain/util.ts'
 import type {
-  Catalog, Category, Courier, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, StockMovement, Zone,
+  Catalog, Category, Courier, CourierAction, CourierSession, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings,
+  StockMovement, Zone,
 } from '../domain/types.ts'
 import { StoreError, type ShopStore, type Snapshot } from './store.ts'
 
@@ -43,6 +44,7 @@ function readDoc(): Doc {
 }
 
 const tick = () => new Promise<void>(r => setTimeout(r, 120))
+const newToken = () => (uid() + uid()).replace(/-/g, '')
 
 /**
  * Guarda todo en el navegador. La tienda y el panel abiertos en pestañas del mismo equipo
@@ -226,7 +228,39 @@ export class LocalStore implements ShopStore {
 
   async saveZone(z: Zone) { this.write(d => this.upsert(d.catalog.zones, z)) }
   async deleteZone(id: string) { this.write(d => { d.catalog.zones = d.catalog.zones.filter(z => z.id !== id) }) }
-  async saveCourier(c: Courier) { this.write(d => this.upsert(d.catalog.couriers, c)) }
+  async saveCourier(c: Courier) { this.write(d => this.upsert(d.catalog.couriers, { ...c, token: c.token ?? newToken() })) }
+
+  async renewCourierLink(id: string) {
+    this.write(d => { const c = d.catalog.couriers.find(x => x.id === id); if (c) c.token = newToken() })
+  }
+
+  async courierSession(token: string): Promise<CourierSession> {
+    await tick()
+    const d = this.doc()
+    const c = d.catalog.couriers.find(x => x.token === token)
+    if (!c) throw new StoreError('Este enlace ya no sirve. Pídele uno nuevo a la tienda.')
+    const since = Date.now() - 18 * 3600_000
+    const orders = d.orders.filter(o => o.courierId === c.id && o.payment.status === 'aprobado' &&
+      (o.status !== 'entregado' && o.status !== 'cancelado' || (o.status === 'entregado' && new Date(o.history.at(-1)?.at ?? o.createdAt).getTime() > since)))
+    const s = d.catalog.settings
+    return { courier: { id: c.id, name: c.name }, store: { name: s.storeName, whatsapp: s.whatsapp, city: s.city },
+      orders: orders.map(o => ({ ...o, lines: o.lines.map(l => ({ ...l, unitCost: 0 })), courierId: null })) }
+  }
+
+  async courierUpdate(token: string, orderId: string, action: CourierAction) {
+    await tick()
+    let out: Order | null = null
+    this.write(d => {
+      const c = d.catalog.couriers.find(x => x.token === token)
+      if (!c) throw new StoreError('Este enlace ya no sirve. Pídele uno nuevo a la tienda.')
+      const i = d.orders.findIndex(o => o.id === orderId && o.courierId === c.id && o.payment.status === 'aprobado')
+      if (i < 0) throw new StoreError('Este pedido ya no está asignado a ti.')
+      const next = courierStep(d.orders[i], action, new Date().toISOString(), c.name)
+      if (typeof next === 'string') throw new StoreError(next)
+      out = d.orders[i] = next
+    })
+    return out!
+  }
   async deleteCourier(id: string) {
     this.write(d => { d.catalog.couriers = d.catalog.couriers.filter(c => c.id !== id) })
   }

@@ -9,7 +9,7 @@ import { money, slugify } from '../src/domain/util.ts'
 import type { Order, OrderDraft } from '../src/domain/types.ts'
 
 const draft = (over: Partial<OrderDraft> = {}): OrderDraft => ({
-  customer: { name: 'Ana', phone: '3001234567', email: '' },
+  customer: { name: 'Ana', phone: '3001234567', email: 'ana@correo.co' },
   zoneId: 'poblado',
   address: 'Calle 10 # 20 - 30',
   notes: '',
@@ -38,7 +38,8 @@ test('se valida zona, dirección, celular, mínimo y tienda cerrada', () => {
   const c = seedCatalog()
   assert.throws(() => quoteDraft(draft({ zoneId: 'no-existe' }), c), /zona/)
   assert.throws(() => quoteDraft(draft({ address: ' ' }), c), /dirección/)
-  assert.throws(() => quoteDraft(draft({ customer: { name: 'Ana', phone: '12', email: '' } }), c), /celular/)
+  assert.throws(() => quoteDraft(draft({ customer: { name: 'Ana', phone: '12', email: 'ana@correo.co' } }), c), /celular/)
+  assert.throws(() => quoteDraft(draft({ customer: { name: 'Ana', phone: '3001234567', email: '' } }), c), /correo/)
   assert.throws(() => quoteDraft(draft({ items: [{ productId: 'soya', presentationId: '250ml', qty: 1 }] }), c), /mínimo/)
   c.settings.open = false
   assert.throws(() => quoteDraft(draft(), c), /no está recibiendo/)

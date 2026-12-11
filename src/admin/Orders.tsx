@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { whatsappLink } from '../brand.ts'
 import { useSnapshot, useStore } from '../data/hooks.tsx'
-import { canCancel, courierMessage, isOpen, isPaid, NEXT_ACTION, STATUS_LABEL } from '../domain/orders.ts'
+import { canCancel, courierLink, courierMessage, isOpen, isPaid, NEXT_ACTION, STATUS_LABEL } from '../domain/orders.ts'
 import { fmtDateTime, isoDay, matches, money, timeAgo } from '../domain/util.ts'
 import type { Order, OrderStatus } from '../domain/types.ts'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
@@ -175,7 +175,7 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
                   {catalog.couriers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
                 {courier && (
-                  <a className="btn btn-wa btn-block" href={whatsappLink(courierMessage(order), courier.phone)} target="_blank" rel="noreferrer">
+                  <a className="btn btn-wa btn-block" href={whatsappLink(courierMessage(order, courier.token ? courierLink(courier.token) : undefined), courier.phone)} target="_blank" rel="noreferrer">
                     <WhatsAppIcon size={18} /> Enviar datos a {courier.name}
                   </a>
                 )}
@@ -206,7 +206,7 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
           <section className="od-block">
             <h3>Historial</h3>
             <ul className="od-history">
-              {order.history.map((h, i) => <li key={i}><span className={`badge badge-${h.status}`}>{STATUS_LABEL[h.status]}</span><span className="faint small">{fmtDateTime(h.at)}</span></li>)}
+              {order.history.map((h, i) => <li key={i}><span className={`badge badge-${h.status}`}>{STATUS_LABEL[h.status]}</span><span className="faint small">{fmtDateTime(h.at)}{h.by ? ` · ${h.by}` : ''}</span></li>)}
             </ul>
           </section>
         </div>

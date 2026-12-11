@@ -27,3 +27,11 @@ alter default privileges in schema public grant all on sequences to anon, authen
 grant usage on schema storage to anon, authenticated;
 grant all on storage.objects to anon, authenticated;
 grant select on storage.buckets to anon, authenticated;
+
+-- pg_net: en Supabase manda la petición. Aquí la anota en una tabla para poder revisarla.
+create schema net;
+create table net.enviados (id serial primary key, url text, body jsonb, headers jsonb);
+create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}',
+                              headers jsonb default '{}', timeout_milliseconds int default 5000) returns bigint
+language sql as $$ insert into net.enviados (url, body, headers) values (url, body, headers) returning id $$;
+grant usage on schema net to anon, authenticated;

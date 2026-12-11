@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { whatsappLink } from '../brand.ts'
 import { useSnapshot, useStore } from '../data/hooks.tsx'
+import { courierLink } from '../domain/orders.ts'
 import { money, uid } from '../domain/util.ts'
 import type { Courier, Zone } from '../domain/types.ts'
-import { Icon } from '../ui/Icon.tsx'
+import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
 import { Field, Sheet } from '../ui/kit.tsx'
 import { useToast } from '../ui/toast.tsx'
 
@@ -46,6 +48,18 @@ function CourierSheet({ courier, isNew, onClose }: { courier: Courier; isNew: bo
     onClose()
   }
   const remove = async () => { await store.deleteCourier(courier.id); toast('Domiciliario borrado'); onClose() }
+  const { catalog } = useSnapshot()
+  const live = catalog.couriers.find(c => c.id === courier.id)
+  const link = live?.token ? courierLink(live.token) : ''
+  const [confirmRenew, setConfirmRenew] = useState(false)
+  const invite = `Hola ${live?.name ?? ''}, este es tu enlace para ver y marcar tus entregas de ${catalog.settings.storeName}. Guárdalo y no lo compartas: ${link}`
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Enlace copiado') } catch { toast('No se pudo copiar') }
+  }
+  const renew = async () => {
+    try { await store.renewCourierLink(courier.id); toast('Enlace nuevo listo. El anterior ya no funciona.') } catch (e) { toast(e instanceof Error ? e.message : 'No se pudo cambiar') }
+    setConfirmRenew(false)
+  }
   return (
     <Sheet open onClose={onClose} title={isNew ? 'Nuevo domiciliario' : 'Editar domiciliario'}
       footer={<>
@@ -57,6 +71,27 @@ function CourierSheet({ courier, isNew, onClose }: { courier: Courier; isNew: bo
         <Field label="Celular con WhatsApp" hint="A este número le llegan los datos de cada entrega">
           <input className="input" type="tel" inputMode="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="300 000 0000" />
         </Field>
+        {!isNew && link && (
+          <div className="dv-link">
+            <div className="dv-link-head">
+              <strong>Enlace de entregas</strong>
+              <span className="faint small">Con este enlace ve sus pedidos y marca cuando sale y cuando entrega. No necesita contraseña.</span>
+            </div>
+            <code className="dv-url">{link}</code>
+            <div className="dv-link-actions">
+              <a className="btn btn-wa btn-sm" href={whatsappLink(invite, live!.phone)} target="_blank" rel="noreferrer"><WhatsAppIcon size={16} /> Enviárselo</a>
+              <button className="btn btn-ghost btn-sm" onClick={copy}>Copiar</button>
+              {confirmRenew ? (
+                <span className="od-confirm">
+                  <span>El enlace actual deja de funcionar.</span>
+                  <button className="btn btn-danger btn-sm" onClick={renew}>Cambiar</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setConfirmRenew(false)}>No</button>
+                </span>
+              ) : <button className="btn btn-ghost btn-sm" onClick={() => setConfirmRenew(true)}>Cambiar enlace</button>}
+            </div>
+          </div>
+        )}
+        {isNew && <p className="faint small">Al guardarlo le creamos un enlace para que vea y marque sus entregas.</p>}
       </div>
     </Sheet>
   )
@@ -113,7 +148,7 @@ export function Delivery() {
             ))}
             {!catalog.couriers.length && <li className="row faint">Agrega a quien hace las entregas para asignarle pedidos.</li>}
           </ul>
-          <p className="panel-note faint small">En cada pedido escoges el domiciliario y con un botón le mandas por WhatsApp la dirección, el celular del cliente y lo que lleva.</p>
+          <p className="panel-note faint small">Cada domiciliario tiene un enlace privado donde ve los pedidos que le asignes, y marca cuando sale y cuando entrega. Ábrelo para enviárselo por WhatsApp.</p>
         </section>
       </div>
 

@@ -59,7 +59,8 @@ export function Checkout() {
     const e: Record<string, string> = {}
     if (!name.trim()) e.name = 'Escribe tu nombre'
     if (phone.replace(/\D/g, '').length < 7) e.phone = 'Escribe un celular válido'
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Revisa el correo'
+    if (!email.trim()) e.email = 'Escribe tu correo para enviarte el comprobante'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Revisa el correo'
     if (!zoneId) e.zone = 'Elige tu zona'
     if (!address.trim()) e.address = 'Escribe la dirección'
     if (billingOn && wantsInvoice) {
@@ -125,7 +126,7 @@ export function Checkout() {
                 <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} />
               </Field>
             </div>
-            <Field label="Correo" error={errors.email} hint="Opcional, para enviarte el comprobante">
+            <Field label="Correo" error={errors.email} hint="Aquí te llega el comprobante de compra y el aviso de entrega">
               <input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
             </Field>
           </section>
@@ -155,10 +156,20 @@ export function Checkout() {
 
           {billingOn && (
             <section className="co-card">
-              <label className="co-check">
-                <input type="checkbox" checked={wantsInvoice} onChange={e => setWantsInvoice(e.target.checked)} />
-                <span><strong>Quiero factura electrónica</strong><span className="faint small">Te llega al correo que escribas aquí.</span></span>
-              </label>
+              <h2 className="co-h-plain">¿Qué documento necesitas?</h2>
+              <div className="doc-choice" role="radiogroup" aria-label="Documento de la compra">
+                <button type="button" role="radio" aria-checked={!wantsInvoice} className={`pay-m ${!wantsInvoice ? 'on' : ''}`} onClick={() => setWantsInvoice(false)}>
+                  <Icon name="list" size={22} />
+                  <strong>Comprobante de compra</strong>
+                  <span className="faint">Te llega a tu correo apenas se confirme el pago.</span>
+                </button>
+                <button type="button" role="radio" aria-checked={wantsInvoice} className={`pay-m ${wantsInvoice ? 'on' : ''}`}
+                  onClick={() => { setWantsInvoice(true); if (!billing.email && email.trim()) setBilling(b => ({ ...b, email: email.trim(), name: b.name || name.trim() })) }}>
+                  <Icon name="shield" size={22} />
+                  <strong>Factura electrónica</strong>
+                  <span className="faint">Con tu cédula o NIT. Te llega aparte, a tu correo.</span>
+                </button>
+              </div>
               {wantsInvoice && (
                 <div className="stack">
                   <div className="grid-2">

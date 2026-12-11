@@ -36,7 +36,7 @@ export interface ProductRow {
 }
 export interface CostRow { product_id: string; costs: Record<string, number> }
 export interface ZoneRow { id: string; name: string; fee: number }
-export interface CourierRow { id: string; name: string; phone: string }
+export interface CourierRow { id: string; name: string; phone: string; access_token?: string }
 export interface OrderRow {
   id: string; num: number; code: string; created_at: string; updated_at: string
   customer_name: string; customer_phone: string; customer_email: string
@@ -95,7 +95,7 @@ export const costsOf = (p: Product): CostRow => ({
 })
 
 export const rowToZone = (r: ZoneRow): Zone => ({ ...r })
-export const rowToCourier = (r: CourierRow): Courier => ({ ...r })
+export const rowToCourier = (r: CourierRow): Courier => ({ id: r.id, name: r.name, phone: r.phone, token: r.access_token })
 
 export const rowToOrder = (r: OrderRow): Order => ({
   id: r.id, num: r.num, code: r.code, createdAt: r.created_at,

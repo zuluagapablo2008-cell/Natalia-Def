@@ -51,7 +51,7 @@ export function cancel(o: Order, at = new Date().toISOString()): Order {
 }
 
 /** Mensaje de WhatsApp para el domiciliario con lo que necesita para entregar. */
-export function courierMessage(o: Order) {
+export function courierMessage(o: Order, link?: string) {
   const items = o.lines.map(l => `• ${l.qty} x ${l.name} ${l.presentation}`).join('\n')
   return [
     `Pedido #${o.num}`,
@@ -64,5 +64,23 @@ export function courierMessage(o: Order) {
     items,
     '',
     'Ya está pagado, no hay que cobrar nada.',
+    link ? `Cuando salgas y cuando entregues, márcalo aquí: ${link}` : '',
   ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n')
 }
+
+/** Los pedidos que el domiciliario todavía tiene que llevar, el más viejo primero. */
+export const courierPending = (orders: Order[]) =>
+  orders.filter(o => o.status === 'recibido' || o.status === 'preparacion' || o.status === 'enviado').sort((a, b) => a.num - b.num)
+
+/** El paso que puede marcar el domiciliario, o un mensaje si no puede. */
+export function courierStep(o: Order, action: 'salio' | 'entregado', at = new Date().toISOString(), by?: string): Order | string {
+  if (action === 'salio') {
+    if (o.status !== 'recibido' && o.status !== 'preparacion') return 'Este pedido ya salió.'
+    return { ...o, status: 'enviado', history: [...o.history, { status: 'enviado', at, by }] }
+  }
+  if (o.status !== 'enviado') return 'Primero marca que saliste con el pedido.'
+  return { ...o, status: 'entregado', history: [...o.history, { status: 'entregado', at, by }] }
+}
+
+export const courierLink = (token: string, origin = (globalThis as { location?: { origin: string } }).location?.origin ?? '') =>
+  `${origin}/domiciliario/${token}`

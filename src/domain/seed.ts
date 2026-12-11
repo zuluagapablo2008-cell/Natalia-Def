@@ -79,8 +79,8 @@ export const SEED_ZONES: Zone[] = [
 ]
 
 export const SEED_COURIERS: Courier[] = [
-  { id: 'c1', name: 'Andrés', phone: '573000000001' },
-  { id: 'c2', name: 'Camila', phone: '573000000002' },
+  { id: 'c1', name: 'Andrés', phone: '573000000001', token: 'demoandres00000000000000000000000000000000' },
+  { id: 'c2', name: 'Camila', phone: '573000000002', token: 'democamila00000000000000000000000000000000' },
 ]
 
 /** Ajustes con los que arranca una tienda nueva. */

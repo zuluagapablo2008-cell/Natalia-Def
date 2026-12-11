@@ -4,7 +4,7 @@ import { advance, cancel, canCancel, isPaid } from '../domain/orders.ts'
 import { defaultSettings } from '../domain/seed.ts'
 import { uid } from '../domain/util.ts'
 import type {
-  Catalog, Category, Courier, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, Zone,
+  Catalog, Category, Courier, CourierAction, CourierSession, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, Zone,
 } from '../domain/types.ts'
 import {
   costsOf, jsonToOrder, productToRow, rowToCategory, rowToCourier, rowToMovement, rowToOrder, rowToProduct, rowToSettings,
@@ -364,9 +364,31 @@ export class SupabaseStore implements ShopStore {
   }
 
   async saveCourier(c: Courier) {
-    const { error } = await this.sb.from('couriers').upsert(c)
+    const { data, error } = await this.sb.from('couriers').upsert({ id: c.id, name: c.name, phone: c.phone }).select('*').single<CourierRow>()
     if (error) fail(error)
-    this.setCatalog({ couriers: [...this.snap.catalog.couriers.filter(x => x.id !== c.id), c].sort((a, b) => a.name.localeCompare(b.name)) })
+    const saved = rowToCourier(data!)
+    this.setCatalog({ couriers: [...this.snap.catalog.couriers.filter(x => x.id !== c.id), saved].sort((a, b) => a.name.localeCompare(b.name)) })
+  }
+
+  async renewCourierLink(id: string) {
+    const token = (uid() + uid()).replace(/-/g, '')
+    const { data, error } = await this.sb.from('couriers').update({ access_token: token }).eq('id', id).select('*').single<CourierRow>()
+    if (error) fail(error)
+    const saved = rowToCourier(data!)
+    this.setCatalog({ couriers: this.snap.catalog.couriers.map(x => (x.id === id ? saved : x)) })
+  }
+
+  async courierSession(token: string) {
+    const { data, error } = await this.sb.rpc('courier_session', { p_token: token })
+    if (error) fail(error, 'No pudimos cargar tus entregas. Revisa tu conexión.')
+    const d = data as CourierSession
+    return { ...d, orders: (d.orders ?? []).map(o => jsonToOrder(o)) }
+  }
+
+  async courierUpdate(token: string, orderId: string, action: CourierAction) {
+    const { data, error } = await this.sb.rpc('courier_update', { p_token: token, p_order: orderId, p_action: action })
+    if (error) fail(error)
+    return jsonToOrder(data as Order)
   }
 
   async deleteCourier(id: string) {

@@ -34,7 +34,7 @@ begin
   if public._visibles('orders') > 0 then raise exception 'FALLA: el cliente ve pedidos'; end if;
 
   -- Crea un pedido: el precio lo pone la base, aunque el navegador mande otro
-  o := public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado",
+  o := public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado",
         "address":"Calle 10 # 20 - 30","notes":"","items":[{"productId":"salmon-filete","presentationId":"1kg","qty":2,"unit":1}]}', 'tarjeta');
   if (o ->> 'subtotal')::int <> 176000 then raise exception 'FALLA: subtotal % en vez de 176000', o ->> 'subtotal'; end if;
   if (o ->> 'delivery')::int <> 8000 then raise exception 'FALLA: domicilio %', o ->> 'delivery'; end if;
@@ -60,12 +60,12 @@ end $$;
 -- Errores que ve el cliente
 do $$
 declare msg text;
-  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":"",
+  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado","address":"Calle 1","notes":"",
                   "items":[{"productId":"salmon-filete","presentationId":"1kg","qty":1}]}';
   cases text[][] := array[
     array['{"zoneId":"luna"}', 'zona'],
     array['{"address":"  "}', 'dirección'],
-    array['{"customer":{"name":"Ana","phone":"12","email":""}}', 'celular'],
+    array['{"customer":{"name":"Ana","phone":"12","email":"ana@correo.co"}}', 'celular'],
     array['{"items":[]}', 'vacío'],
     array['{"items":[{"productId":"soya","presentationId":"250ml","qty":1}]}', 'mínimo'],
     array['{"items":[{"productId":"salmon-filete","presentationId":"2kg","qty":1}]}', 'disponible'],
@@ -105,7 +105,7 @@ end $$;
 set role anon;
 do $$
 declare o jsonb; msg text; n int;
-  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":""}';
+  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado","address":"Calle 1","notes":""}';
 begin
   if public._visibles('inventory') > 0 then raise exception 'FALLA: el cliente ve el inventario'; end if;
   if public._visibles('inventory_movements') > 0 then raise exception 'FALLA: el cliente ve los movimientos'; end if;
@@ -155,7 +155,7 @@ update public.settings set billing_enabled = true where id = 1;
 set role anon;
 do $$
 declare o jsonb; msg text;
-  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":"",
+  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado","address":"Calle 1","notes":"",
                   "items":[{"productId":"tilapia-filete","presentationId":"1kg","qty":1}]}';
 begin
   o := public.place_order(base || '{"billing":{"docType":"NIT","docNumber":"900.123.456-7","name":"Restaurante SAS","email":"compras@rest.co"}}', 'pse');
@@ -334,13 +334,97 @@ exception when insufficient_privilege then
   raise notice 'ok: un usuario que no es la dueña no cambia el inventario';
 end $$;
 
+-- Domiciliarios con su enlace privado
+reset role;
+update private.notify_config set url = 'https://tienda.prueba/api/correo' where id = 1;
+do $$
+declare tok text; tok2 text; oid uuid; o jsonb; ses jsonb; msg text; n int;
+begin
+  select access_token into tok from public.couriers where id = 'c1';
+  select access_token into tok2 from public.couriers where id = 'c2';
+  if char_length(tok) < 32 then raise exception 'FALLA: el enlace del domiciliario es muy corto'; end if;
+  -- Un pedido pagado nuevo, asignado a c1
+  set local role anon;
+  o := public.place_order('{"customer":{"name":"Cliente Domicilio","phone":"3001234567","email":"cliente@correo.co"},"zoneId":"poblado",
+        "address":"Calle 5 # 6 - 7","notes":"Portería","items":[{"productId":"nori","presentationId":"10","qty":3}]}', 'pse');
+  o := public.demo_settle_payment(o ->> 'code', true);
+  reset role;
+  oid := (o ->> 'id')::uuid;
+  select count(*) into n from net.enviados where body ->> 'kind' = 'pago' and body #>> '{order,code}' = o ->> 'code';
+  if n <> 1 then raise exception 'FALLA: al pagar no se avisó para el correo'; end if;
+  select count(*) into n from net.enviados where headers ->> 'x-notify-secret' = (select secret from private.notify_config);
+  if n < 1 then raise exception 'FALLA: el aviso no lleva el secreto'; end if;
+  update public.orders set courier_id = 'c1' where id = oid;
+
+  set local role anon;
+  ses := public.courier_session(tok);
+  if ses #>> '{courier,name}' <> 'Andrés' then raise exception 'FALLA: sesión %', ses -> 'courier'; end if;
+  if not exists (select 1 from jsonb_array_elements(ses -> 'orders') e where e ->> 'id' = oid::text) then raise exception 'FALLA: el domiciliario no ve su pedido'; end if;
+  if exists (select 1 from jsonb_array_elements(ses -> 'orders') e where (e #>> '{lines,0,unitCost}')::int <> 0) then raise exception 'FALLA: el domiciliario ve costos'; end if;
+  ses := public.courier_session(tok2);
+  if exists (select 1 from jsonb_array_elements(ses -> 'orders') e where e ->> 'id' = oid::text) then raise exception 'FALLA: otro domiciliario ve el pedido'; end if;
+  begin
+    perform public.courier_session('enlace-falso-que-no-existe-0000000000');
+    raise exception 'FALLA: entró con un enlace falso';
+  exception when invalid_authorization_specification then null;
+  end;
+  begin
+    perform public.courier_update(tok2, oid, 'salio');
+    raise exception 'FALLA: otro domiciliario movió el pedido';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+  end;
+  begin
+    perform public.courier_update(tok, oid, 'entregado');
+    raise exception 'FALLA: entregó sin haber salido';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+  end;
+  o := public.courier_update(tok, oid, 'salio');
+  if o ->> 'status' <> 'enviado' then raise exception 'FALLA: no quedó enviado'; end if;
+  o := public.courier_update(tok, oid, 'entregado');
+  if o ->> 'status' <> 'entregado' then raise exception 'FALLA: no quedó entregado'; end if;
+  if (o -> 'history' -> -1 ->> 'by') <> 'Andrés' then raise exception 'FALLA: el historial no dice quién entregó'; end if;
+  reset role;
+  select count(*) into n from net.enviados where body ->> 'kind' = 'entrega' and body #>> '{order,id}' = oid::text;
+  if n <> 1 then raise exception 'FALLA: al entregar no se avisó para el correo'; end if;
+  select count(*) into n from net.enviados where body #>> '{order,id}' = oid::text;
+  if n <> 2 then raise exception 'FALLA: % avisos en vez de 2: salir no debe mandar correo', n; end if;
+
+  -- El cliente no puede leer la configuración de correos
+  set local role anon;
+  begin
+    perform 1 from private.notify_config;
+    raise exception 'FALLA: el cliente leyó el secreto de los correos';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  raise notice 'ok: cada domiciliario ve y mueve solo sus pedidos con su enlace, y pagar y entregar avisan para el correo con el secreto';
+end $$;
+
+-- Un pedido sin correo ya no se acepta
+set role anon;
+do $$
+begin
+  perform public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":"",
+                  "items":[{"productId":"salmon-filete","presentationId":"1kg","qty":1}]}', 'pse');
+  raise exception 'FALLA: aceptó un pedido sin correo';
+exception when others then
+  if sqlerrm like 'FALLA%' then raise; end if;
+  if position('correo' in sqlerrm) = 0 then raise exception 'FALLA: sin correo dio "%"', sqlerrm; end if;
+  raise notice 'ok: el correo es obligatorio para recibir el comprobante';
+end $$;
+reset role;
+
 -- Un producto apagado ya no se puede comprar
 reset role;
 set role anon;
 reset request.jwt.claim.sub;
 do $$
 begin
-  perform public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":"",
+  perform public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado","address":"Calle 1","notes":"",
                   "items":[{"productId":"atun-lomo","presentationId":"1kg","qty":1}]}', 'pse');
   raise exception 'FALLA: vendió un producto apagado';
 exception when others then
@@ -355,7 +439,7 @@ set role anon;
 do $$
 declare o jsonb;
 begin
-  o := public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":"",
+  o := public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado","address":"Calle 1","notes":"",
                   "items":[{"productId":"salmon-filete","presentationId":"1kg","qty":1}]}', 'wompi');
   perform public.demo_settle_payment(o ->> 'code', true);
   raise exception 'FALLA: aprobó un pago de prueba con la opción apagada';

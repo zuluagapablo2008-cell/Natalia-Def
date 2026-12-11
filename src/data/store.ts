@@ -1,5 +1,6 @@
 import type {
-  Catalog, Category, Courier, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, StockMovement, Zone,
+  Catalog, Category, Courier, CourierAction, CourierSession, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings,
+  StockMovement, Zone,
 } from '../domain/types.ts'
 
 export interface Snapshot {
@@ -58,6 +59,13 @@ export interface ShopStore {
   /** Entrada de mercancía, que suma, o ajuste por conteo, que deja el número exacto. */
   recordStock(productId: string, presentationId: string, kind: 'entrada' | 'ajuste', qty: number, note: string, unitCost: number | null): Promise<void>
   loadMovements(productId: string, presentationId: string): Promise<StockMovement[]>
+
+  /** Le da al domiciliario un enlace nuevo. El anterior deja de funcionar. */
+  renewCourierLink(id: string): Promise<void>
+
+  // domiciliario, con su enlace
+  courierSession(token: string): Promise<CourierSession>
+  courierUpdate(token: string, orderId: string, action: CourierAction): Promise<Order>
 
   /** Cambia la contraseña de la dueña. */
   changePassword(password: string): Promise<void>

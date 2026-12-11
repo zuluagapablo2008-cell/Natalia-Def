@@ -78,7 +78,8 @@ export function quoteDraft(draft: OrderDraft, catalog: Catalog) {
   const c = draft.customer
   if (!c.name.trim()) throw new DraftError('Escribe tu nombre.')
   if (c.phone.replace(/\D/g, '').length < 7) throw new DraftError('Escribe un celular válido.')
-  if (c.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email.trim())) throw new DraftError('Revisa tu correo.')
+  if (!c.email.trim()) throw new DraftError('Escribe tu correo: ahí te llega el comprobante.')
+  if (!EMAIL.test(c.email.trim())) throw new DraftError('Revisa tu correo.')
   const zone = catalog.zones.find(z => z.id === draft.zoneId)
   if (!zone) throw new DraftError('Elige tu zona de entrega.')
   if (!draft.address.trim()) throw new DraftError('Escribe la dirección de entrega.')

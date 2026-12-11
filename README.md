@@ -8,6 +8,8 @@ Tiene dos partes en el mismo proyecto:
 - **El panel** en `/admin` para la dueña: pedidos en tiempo real, productos con fotos y precios,
   categorías, inventario con lista de compras, zonas de domicilio, domiciliarios, reportes en Excel
   y ajustes de la tienda: datos y redes, portada, domicilio gratis, políticas y facturación electrónica.
+- **La página del domiciliario** en `/domiciliario/<enlace>`: cada domiciliario ve los pedidos que le asignan
+  y marca cuando sale y cuando entrega. La dueña le manda su enlace desde Domicilios.
 
 ## Estado
 
@@ -64,6 +66,14 @@ Qué queda protegido:
 **Cuando el esquema cambia**, se vuelve a ejecutar completo `supabase/schema.sql` en el SQL Editor,
 antes de publicar el código nuevo. Agrega lo que falta sin borrar datos.
 Para darle existencias de ejemplo a los productos de ejemplo, sin tocar nada más, está `supabase/inventario-ejemplo.sql`.
+
+**Correos al cliente.** Al aprobarse el pago le llega el comprobante, y al entregarse, el aviso de entrega.
+Los manda `api/correo.ts` con Resend. Para activarlos, cuando la tienda tenga dominio:
+1. Crear la cuenta en resend.com, agregar el dominio y poner en el DNS los registros que pide.
+2. En Vercel, en Environment Variables: `RESEND_API_KEY`, `EMAIL_FROM` con algo como
+   `G&O Market <pedidos@dominio.co>`, y `NOTIFY_SECRET` con el valor de
+   `select secret from private.notify_config;` en el SQL Editor.
+3. En el SQL Editor: `update private.notify_config set url = 'https://DOMINIO/api/correo' where id = 1;`
 
 **Facturación electrónica.** Hoy la tienda pide los datos de factura al cliente si se activa en Ajustes,
 y la dueña marca cada factura como emitida con su número. Falta conectar un proveedor autorizado
