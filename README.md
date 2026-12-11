@@ -1,4 +1,4 @@
-# Tienda online · plantilla
+# G&O Market · tienda online
 
 Tienda online para la marca nueva de productos del mar en presentaciones para el hogar.
 Tiene dos partes en el mismo proyecto:
@@ -6,7 +6,8 @@ Tiene dos partes en el mismo proyecto:
 - **La tienda** en `/` para los clientes: catálogo por categorías, producto con presentaciones,
   carrito, pago y seguimiento del pedido.
 - **El panel** en `/admin` para la dueña: pedidos en tiempo real, productos con fotos y precios,
-  categorías, zonas de domicilio, domiciliarios, reportes en Excel y ajustes de la tienda.
+  categorías, inventario con lista de compras, zonas de domicilio, domiciliarios, reportes en Excel
+  y ajustes de la tienda: datos y redes, portada, domicilio gratis, políticas y facturación electrónica.
 
 ## Estado
 
@@ -55,8 +56,18 @@ Qué queda protegido:
 - El catálogo lo lee cualquiera. Los costos, los domiciliarios y los pedidos solo los ve la dueña.
 - El cliente no escribe en las tablas. Crea el pedido con una función que toma los precios del catálogo,
   así nadie puede cambiar el precio desde el navegador.
-- La dueña cambia el estado y el domiciliario de un pedido, pero no lo que se pagó.
+- La dueña cambia el estado y el domiciliario de un pedido, y marca su factura como emitida, pero no lo que se pagó.
+- El inventario solo lo ve la dueña. Se descuenta al aprobarse el pago, vuelve si el pedido se cancela,
+  y cada entrada, conteo, venta y devolución queda anotada. La tienda solo sabe qué está agotado.
 - Mientras no esté Wompi, los pagos de prueba se aprueban sin cobrar. Se apagan al conectar Wompi.
+
+**Cuando el esquema cambia**, se vuelve a ejecutar completo `supabase/schema.sql` en el SQL Editor,
+antes de publicar el código nuevo. Agrega lo que falta sin borrar datos.
+Para darle existencias de ejemplo a los productos de ejemplo, sin tocar nada más, está `supabase/inventario-ejemplo.sql`.
+
+**Facturación electrónica.** Hoy la tienda pide los datos de factura al cliente si se activa en Ajustes,
+y la dueña marca cada factura como emitida con su número. Falta conectar un proveedor autorizado
+por la DIAN para que se emitan solas, cuando el negocio esté obligado a facturar.
 
 Para probar la base de datos en un Postgres local, sin Supabase:
 

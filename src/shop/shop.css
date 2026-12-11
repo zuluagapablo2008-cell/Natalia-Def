@@ -8,8 +8,6 @@
 .h-page { font-size: clamp(30px, 4.2vw, 44px); margin-bottom: 6px; }
 .h-sec { font-size: clamp(24px, 3vw, 32px); }
 .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
 
 /* ----------------------------------------------------------------- aviso */
 .notice { background: var(--brand); color: var(--brand-ink); font-size: 13.5px; font-weight: 600; text-align: center; padding: 9px 16px; display: flex; gap: 8px; align-items: center; justify-content: center; }
@@ -257,3 +255,19 @@
   .notice { font-size: 12.5px; padding: 7px 14px; }
   .pd-main { aspect-ratio: 4 / 3; }
 }
+
+.ftr-social { display: flex; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
+.ftr-social a { color: #fff; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.policies { white-space: pre-line; font-size: 16px; color: var(--ink-2); line-height: 1.7; }
+.pcard-out { color: var(--ink-2); }
+.pcard-soldout { font-size: 13px; font-weight: 800; color: var(--ink-3); padding: 8px 0; }
+.pres.is-out { opacity: .55; }
+.pres.is-out span { color: var(--bad); font-weight: 700; }
+.pd-out { background: var(--bad-soft); color: var(--bad); padding: 10px 14px; border-radius: var(--r-sm); font-weight: 600; font-size: 14px; }
+.co-free { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); background: var(--surface-2); padding: 10px 12px; border-radius: var(--r-sm); }
+.co-free.on { background: var(--ok-soft); color: var(--ok); font-weight: 700; }
+.co-check { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.co-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
+.co-check > span { display: flex; flex-direction: column; }
+.track-invoice { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--ink-2); }
+.track-invoice svg { flex: none; margin-top: 2px; color: var(--brand); }

@@ -193,3 +193,6 @@ p { margin: 0; }
 .sum-total { font-size: 19px; padding-top: 6px; }
 .sum-total dt { color: var(--ink); font-weight: 800; }
 .sum-total dd { font-weight: 800; }
+.stack { display: flex; flex-direction: column; gap: 16px; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }

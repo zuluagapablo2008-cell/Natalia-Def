@@ -1,11 +1,15 @@
+import { applyOrderStock, soldOutKeys } from '../domain/inventory.ts'
 import { advance, cancel, canCancel } from '../domain/orders.ts'
 import { DraftError, quoteDraft } from '../domain/pricing.ts'
 import { seedCatalog, seedOrders } from '../domain/seed.ts'
 import { shortCode, uid } from '../domain/util.ts'
-import type { Catalog, Category, Courier, Order, OrderDraft, PaymentMethod, Product, Settings, Zone } from '../domain/types.ts'
+import type {
+  Catalog, Category, Courier, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, StockMovement, Zone,
+} from '../domain/types.ts'
 import { StoreError, type ShopStore, type Snapshot } from './store.ts'
 
-const KEY = 'tienda:datos:v1'
+// v2: agrega inventario, facturas y ajustes nuevos. Los datos de la v1 se reemplazan por los de ejemplo.
+const KEY = 'tienda:datos:v2'
 const AUTH_KEY = 'tienda:sesion'
 const CHANNEL = 'tienda-datos'
 
@@ -15,12 +19,13 @@ export const DEMO_LOGIN = { email: 'demo@tienda.co', password: 'demo1234' }
 interface Doc {
   catalog: Catalog
   orders: Order[]
+  movements: StockMovement[]
   nextNum: number
 }
 
 function freshDoc(): Doc {
   const orders = seedOrders()
-  return { catalog: seedCatalog(), orders, nextNum: 1001 + orders.length }
+  return { catalog: seedCatalog(), orders, movements: [], nextNum: 1001 + orders.length }
 }
 
 function readDoc(): Doc {
@@ -29,7 +34,7 @@ function readDoc(): Doc {
     if (raw) {
       const d = JSON.parse(raw) as Doc
       const base = seedCatalog()
-      return { ...d, catalog: { ...base, ...d.catalog, settings: { ...base.settings, ...d.catalog.settings } } }
+      return { ...d, movements: d.movements ?? [], catalog: { ...base, ...d.catalog, settings: { ...base.settings, ...d.catalog.settings } } }
     }
   } catch { /* datos dañados: se empieza de nuevo */ }
   const d = freshDoc()
@@ -66,7 +71,7 @@ export class LocalStore implements ShopStore {
   private build(doc: Doc): Snapshot {
     return {
       ready: true,
-      catalog: doc.catalog,
+      catalog: { ...doc.catalog, soldOut: soldOutKeys(doc.catalog.inventory, doc.catalog.settings.sellWithoutStock) },
       orders: doc.orders.slice().sort((a, b) => b.num - a.num),
       authorized: this.authorized(),
       error: null,
@@ -129,6 +134,9 @@ export class LocalStore implements ShopStore {
           status: 'recibido',
           courierId: null,
           history: [],
+          billing: q.billing,
+          invoice: { status: q.billing ? 'pendiente' : 'no_aplica', number: null, at: null },
+          stockApplied: false,
         }
         d.orders.push(order)
       })
@@ -148,9 +156,13 @@ export class LocalStore implements ShopStore {
       const o = d.orders[i]
       if (o.payment.status === 'aprobado') { out = o; return }
       const at = new Date().toISOString()
-      out = d.orders[i] = approved
-        ? { ...o, createdAt: at, payment: { ...o.payment, status: 'aprobado', paidAt: at }, history: [{ status: 'recibido', at }] }
-        : { ...o, payment: { ...o.payment, status: 'rechazado' } }
+      if (approved) {
+        // Igual que en la base de datos: el inventario se descuenta cuando se aprueba el pago.
+        this.addMoves(d, applyOrderStock(d.catalog.inventory, o, -1, at))
+        out = d.orders[i] = { ...o, createdAt: at, payment: { ...o.payment, status: 'aprobado', paidAt: at }, history: [{ status: 'recibido', at }], stockApplied: true }
+      } else {
+        out = d.orders[i] = { ...o, payment: { ...o.payment, status: 'rechazado' } }
+      }
     })
     return out!
   }
@@ -175,6 +187,11 @@ export class LocalStore implements ShopStore {
   async signOut() {
     try { localStorage.removeItem(AUTH_KEY); sessionStorage.removeItem(AUTH_KEY) } catch { /* nada */ }
     this.reload()
+  }
+
+  private addMoves(d: Doc, moves: Omit<StockMovement, 'id'>[]) {
+    d.movements.push(...moves.map(m => ({ ...m, id: uid() })))
+    if (d.movements.length > 2000) d.movements = d.movements.slice(-2000)
   }
 
   private upsert<T extends { id: string }>(list: T[], item: T) {
@@ -230,10 +247,56 @@ export class LocalStore implements ShopStore {
   async cancelOrder(id: string) {
     const o = this.snap.orders.find(x => x.id === id)
     if (o && !canCancel(o)) throw new StoreError('Un pedido enviado ya no se puede cancelar.')
-    this.editOrder(id, x => cancel(x))
+    this.write(d => {
+      const i = d.orders.findIndex(x => x.id === id)
+      if (i < 0) return
+      const before = d.orders[i]
+      const after = cancel(before)
+      if (after === before) return
+      if (before.stockApplied) this.addMoves(d, applyOrderStock(d.catalog.inventory, before, 1))
+      d.orders[i] = { ...after, stockApplied: false }
+    })
   }
 
   async assignCourier(id: string, courierId: string | null) { this.editOrder(id, o => ({ ...o, courierId })) }
+
+  async setInvoice(id: string, status: InvoiceStatus, number: string | null) {
+    this.editOrder(id, o => ({ ...o, invoice: { status, number: number?.trim() || null, at: status === 'emitida' ? new Date().toISOString() : null } }))
+  }
+
+  // ------------------------------------------------------------- inventario
+
+  async configureStock(productId: string, presentationId: string, tracked: boolean, minStock: number) {
+    this.write(d => {
+      const item = d.catalog.inventory.find(i => i.productId === productId && i.presentationId === presentationId)
+      if (item) Object.assign(item, { tracked, minStock: Math.max(0, Math.floor(minStock)) })
+      else d.catalog.inventory.push({ productId, presentationId, tracked, stock: 0, minStock: Math.max(0, Math.floor(minStock)) })
+    })
+  }
+
+  async recordStock(productId: string, presentationId: string, kind: 'entrada' | 'ajuste', qty: number, note: string, unitCost: number | null) {
+    if (!Number.isInteger(qty) || qty < 0 || (kind === 'entrada' && qty === 0)) throw new StoreError('Revisa la cantidad.')
+    this.write(d => {
+      let item = d.catalog.inventory.find(i => i.productId === productId && i.presentationId === presentationId)
+      if (!item) {
+        item = { productId, presentationId, tracked: true, stock: 0, minStock: d.catalog.settings.lowStockDefault }
+        d.catalog.inventory.push(item)
+      }
+      item.tracked = true
+      const change = kind === 'entrada' ? qty : qty - item.stock
+      item.stock += change
+      this.addMoves(d, [{ productId, presentationId, change, stockAfter: item.stock, kind, note: note.trim().slice(0, 200),
+        unitCost, orderNum: null, createdAt: new Date().toISOString() }])
+    })
+  }
+
+  async loadMovements(productId: string, presentationId: string) {
+    return this.doc().movements.filter(m => m.productId === productId && m.presentationId === presentationId).reverse()
+  }
+
+  async changePassword() {
+    throw new StoreError('En la demostración la contraseña no se puede cambiar.')
+  }
 
   async resetDemo() {
     this.memory = null

@@ -1,4 +1,6 @@
-import type { Catalog, Category, Courier, Order, OrderDraft, PaymentMethod, Product, Settings, Zone } from '../domain/types.ts'
+import type {
+  Catalog, Category, Courier, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, StockMovement, Zone,
+} from '../domain/types.ts'
 
 export interface Snapshot {
   ready: boolean
@@ -47,6 +49,18 @@ export interface ShopStore {
   advanceOrder(id: string): Promise<void>
   cancelOrder(id: string): Promise<void>
   assignCourier(id: string, courierId: string | null): Promise<void>
+  /** Marca la factura electrónica de un pedido como pendiente o emitida, con su número. */
+  setInvoice(id: string, status: InvoiceStatus, number: string | null): Promise<void>
+
+  // inventario
+  /** Prende o apaga el control de una presentación y fija desde cuántas unidades avisa. */
+  configureStock(productId: string, presentationId: string, tracked: boolean, minStock: number): Promise<void>
+  /** Entrada de mercancía, que suma, o ajuste por conteo, que deja el número exacto. */
+  recordStock(productId: string, presentationId: string, kind: 'entrada' | 'ajuste', qty: number, note: string, unitCost: number | null): Promise<void>
+  loadMovements(productId: string, presentationId: string): Promise<StockMovement[]>
+
+  /** Cambia la contraseña de la dueña. */
+  changePassword(password: string): Promise<void>
   /** Solo en la demostración: vuelve a los datos de ejemplo. */
   resetDemo(): Promise<void>
 }

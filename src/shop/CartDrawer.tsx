@@ -52,8 +52,8 @@ export function CartDrawer() {
           {missing.map(m => (
             <li key={`${m.productId}:${m.presentationId}`} className="cart-item cart-missing">
               <div className="cart-info">
-                <strong>Un producto ya no está disponible</strong>
-                <span className="faint">Lo quitamos para que puedas continuar.</span>
+                <strong>{catalog.products.find(p => p.id === m.productId)?.name ?? 'Un producto'} ya no está disponible</strong>
+                <span className="faint">Se agotó o lo retiramos. Quítalo para continuar.</span>
               </div>
               <button className="btn btn-ghost btn-sm" onClick={() => cart.remove(m.productId, m.presentationId)}>Quitar</button>
             </li>

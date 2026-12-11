@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { advance, cancel, canCancel, courierMessage, nextStatus } from '../src/domain/orders.ts'
-import { DraftError, priceLines, quoteDraft } from '../src/domain/pricing.ts'
+import { applyOrderStock, isSoldOut, levelOf, soldOutKeys, suggestedPurchase } from '../src/domain/inventory.ts'
+import { billingProblem, DraftError, priceLines, quoteDraft } from '../src/domain/pricing.ts'
 import { buildReport } from '../src/domain/report.ts'
 import { seedCatalog, seedOrders } from '../src/domain/seed.ts'
 import { money, slugify } from '../src/domain/util.ts'
@@ -95,4 +96,53 @@ test('el reporte muestra también los días sin ventas', () => {
 test('formatos', () => {
   assert.equal(money(46000), '$ 46.000')
   assert.equal(slugify('Salmón en Filete 1 kg'), 'salmon-en-filete-1-kg')
+})
+
+test('el domicilio es gratis desde el valor de los ajustes', () => {
+  const c = seedCatalog()
+  c.settings.freeDeliveryFrom = 150000
+  const q = quoteDraft(draft({ items: [{ productId: 'salmon-filete', presentationId: '1kg', qty: 2 }] }), c)
+  assert.equal(q.delivery, 0)
+  assert.equal(q.total, 176000)
+  c.settings.freeDeliveryFrom = 0
+  assert.equal(quoteDraft(draft(), c).delivery, 8000)
+})
+
+test('no se vende lo agotado ni más de lo que hay, salvo que los ajustes lo permitan', () => {
+  const c = seedCatalog()
+  c.soldOut = soldOutKeys(c.inventory, false)
+  assert.ok(isSoldOut(c, 'pulpo', '500g'))
+  assert.throws(() => quoteDraft(draft({ items: [{ productId: 'pulpo', presentationId: '500g', qty: 1 }] }), c), /no está disponible/)
+  assert.throws(() => quoteDraft(draft({ items: [{ productId: 'atun-lomo', presentationId: '1kg', qty: 3 }] }), c), /Solo quedan 2/)
+  c.settings.sellWithoutStock = true
+  c.soldOut = soldOutKeys(c.inventory, true)
+  assert.equal(c.soldOut.length, 0)
+  assert.equal(quoteDraft(draft({ items: [{ productId: 'atun-lomo', presentationId: '1kg', qty: 3 }] }), c).subtotal, 240000)
+})
+
+test('la factura solo se guarda si está activa y con datos válidos', () => {
+  const c = seedCatalog()
+  const billing = { docType: 'NIT' as const, docNumber: '900.123.456-7', name: ' Restaurante SAS ', email: 'compras@rest.co' }
+  assert.equal(quoteDraft(draft({ billing }), c).billing, null)
+  c.settings.billingEnabled = true
+  const q = quoteDraft(draft({ billing }), c)
+  assert.deepEqual(q.billing, { docType: 'NIT', docNumber: '900123456-7', name: 'Restaurante SAS', email: 'compras@rest.co' })
+  assert.throws(() => quoteDraft(draft({ billing: { ...billing, email: 'mal' } }), c), /correo/)
+  assert.equal(billingProblem({ ...billing, docNumber: '12' }), 'Escribe el número de documento para la factura.')
+})
+
+test('el inventario se descuenta al vender, vuelve al cancelar y avisa al llegar al mínimo', () => {
+  const inv = seedCatalog().inventory
+  const o = { ...seedOrders()[0], num: 9, lines: [{ productId: 'salmon-filete', presentationId: '1kg', name: 'Salmón', presentation: '1 kg', qty: 7, unit: 1, unitCost: 1 }] }
+  const out = applyOrderStock(inv, o, -1)
+  const item = inv.find(i => i.productId === 'salmon-filete' && i.presentationId === '1kg')!
+  assert.equal(item.stock, 2)
+  assert.equal(out[0].kind, 'venta')
+  assert.equal(levelOf(item), 'bajo')
+  assert.equal(suggestedPurchase(item), 4)
+  applyOrderStock(inv, o, 1)
+  assert.equal(item.stock, 9)
+  assert.equal(levelOf(item), 'ok')
+  assert.equal(levelOf(inv.find(i => i.productId === 'pulpo')), 'agotado')
+  assert.equal(levelOf(undefined), 'sin_control')
 })

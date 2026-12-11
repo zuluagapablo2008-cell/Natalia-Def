@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
-import { BRAND } from '../brand.ts'
 import { DEMO_LOGIN } from '../data/localStore.ts'
 import { useSnapshot, useStore } from '../data/hooks.tsx'
 import { isPaid } from '../domain/orders.ts'
@@ -9,6 +8,8 @@ import { Field, Spinner } from '../ui/kit.tsx'
 import { Logo } from '../ui/Logo.tsx'
 import { inPreview, previewGo } from '../preview/nav.ts'
 import { Delivery } from './Delivery.tsx'
+import { Inventory } from './Inventory.tsx'
+import { soundOn } from './prefs.ts'
 import { Orders } from './Orders.tsx'
 import { Products } from './Products.tsx'
 import { Reports } from './Reports.tsx'
@@ -17,6 +18,7 @@ import { SettingsPage } from './Settings.tsx'
 const TABS: { to: string; label: string; icon: IconName }[] = [
   { to: '/pedidos', label: 'Pedidos', icon: 'list' },
   { to: '/productos', label: 'Productos', icon: 'tag' },
+  { to: '/inventario', label: 'Inventario', icon: 'box' },
   { to: '/domicilios', label: 'Domicilios', icon: 'truck' },
   { to: '/reportes', label: 'Reportes', icon: 'chart' },
   { to: '/ajustes', label: 'Ajustes', icon: 'settings' },
@@ -57,14 +59,15 @@ function Login({ error: connError }: { error: string | null }) {
 }
 
 /** Suena y cambia el título de la pestaña cuando entra un pedido pagado. */
-function useNewOrderAlert(newCount: number, latestNum: number) {
+function useNewOrderAlert(newCount: number, latestNum: number, storeName: string) {
   const last = useRef(latestNum)
   useEffect(() => {
-    document.title = newCount ? `(${newCount}) Pedidos nuevos · ${BRAND.name}` : `Panel · ${BRAND.name}`
-  }, [newCount])
+    document.title = newCount ? `(${newCount}) Pedidos nuevos · ${storeName}` : `Panel · ${storeName}`
+  }, [newCount, storeName])
   useEffect(() => {
     if (latestNum > last.current) {
       last.current = latestNum
+      if (!soundOn()) return
       try {
         const ctx = new AudioContext()
         ;[880, 1320].forEach((f, i) => {
@@ -88,7 +91,7 @@ export function AdminApp() {
   const store = useStore()
   const paid = snap.orders.filter(isPaid)
   const newCount = paid.filter(o => o.status === 'recibido').length
-  useNewOrderAlert(newCount, paid[0]?.num ?? 0)
+  useNewOrderAlert(newCount, paid[0]?.num ?? 0, snap.catalog.settings.storeName)
 
   if (!snap.ready) return <div className="login"><Spinner /></div>
   if (!snap.authorized) return <Login error={snap.error} />
@@ -131,6 +134,7 @@ export function AdminApp() {
             <Route path="/" element={<Navigate to="/pedidos" replace />} />
             <Route path="/pedidos" element={<Orders />} />
             <Route path="/productos" element={<Products />} />
+            <Route path="/inventario" element={<Inventory />} />
             <Route path="/domicilios" element={<Delivery />} />
             <Route path="/reportes" element={<Reports />} />
             <Route path="/ajustes" element={<SettingsPage />} />

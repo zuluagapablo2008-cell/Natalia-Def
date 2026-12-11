@@ -58,6 +58,82 @@ export interface Settings {
   whatsapp: string
   /** Pagos de prueba activos: se aprueban sin cobrar. Se apaga al conectar Wompi. */
   demoPayments?: boolean
+
+  // Datos de la tienda que ve el cliente
+  storeName: string
+  tagline: string
+  heroTitle: string
+  heroText: string
+  /** Producto de la foto grande de la portada. Vacío usa el primer destacado. */
+  heroProductId: string | null
+  /** Mensaje que ve el cliente cuando la tienda está cerrada. */
+  closedMessage: string
+  city: string
+  address: string
+  email: string
+  instagram: string
+  facebook: string
+  tiktok: string
+
+  // Pedidos
+  /** Domicilio gratis cuando el pedido llega a este valor. 0 es nunca. */
+  freeDeliveryFrom: number
+
+  // Inventario
+  /** Unidades desde las que avisa que algo se está acabando, para productos nuevos. */
+  lowStockDefault: number
+  /** Si está prendido, se puede vender aunque el inventario diga cero. */
+  sellWithoutStock: boolean
+
+  /** Políticas de envío, cambios y devoluciones. Vacío no se muestra. */
+  policies: string
+  /** Pedirle al cliente sus datos para la factura electrónica. */
+  billingEnabled: boolean
+}
+
+/** Existencias de una presentación. */
+export interface StockItem {
+  productId: string
+  presentationId: string
+  /** Apagado: no se lleva la cuenta y siempre está disponible. */
+  tracked: boolean
+  stock: number
+  /** Desde cuántas unidades avisa que se está acabando. */
+  minStock: number
+}
+
+export type MovementKind = 'venta' | 'devolucion' | 'entrada' | 'ajuste'
+
+export interface StockMovement {
+  id: string
+  productId: string
+  presentationId: string
+  /** Positivo entra, negativo sale. */
+  change: number
+  stockAfter: number
+  kind: MovementKind
+  note: string
+  unitCost: number | null
+  orderNum: number | null
+  createdAt: string
+}
+
+export type DocType = 'CC' | 'NIT' | 'CE' | 'PP'
+
+/** Datos para la factura electrónica que pide el cliente. */
+export interface Billing {
+  docType: DocType
+  docNumber: string
+  name: string
+  email: string
+}
+
+export type InvoiceStatus = 'no_aplica' | 'pendiente' | 'emitida'
+
+export interface Invoice {
+  status: InvoiceStatus
+  number: string | null
+  at: string | null
 }
 
 export type OrderStatus = 'recibido' | 'preparacion' | 'enviado' | 'entregado' | 'cancelado'
@@ -107,6 +183,10 @@ export interface Order {
   status: OrderStatus
   courierId: string | null
   history: StatusEvent[]
+  billing: Billing | null
+  invoice: Invoice
+  /** Ya se descontó del inventario. */
+  stockApplied?: boolean
 }
 
 /** Lo que el cliente manda al pagar. Precios y totales los calcula la tienda, no el navegador. */
@@ -116,6 +196,8 @@ export interface OrderDraft {
   address: string
   notes: string
   items: { productId: string; presentationId: string; qty: number }[]
+  /** Solo si el cliente pidió factura electrónica. */
+  billing?: Billing | null
 }
 
 export interface Catalog {
@@ -124,4 +206,8 @@ export interface Catalog {
   zones: Zone[]
   couriers: Courier[]
   settings: Settings
+  /** Existencias. Solo la dueña las ve completas. */
+  inventory: StockItem[]
+  /** Presentaciones agotadas, como "productId:presentationId". Es lo que la tienda sabe del inventario. */
+  soldOut: string[]
 }

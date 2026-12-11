@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCart } from '../../data/cart.tsx'
 import { useCatalog } from '../../data/hooks.tsx'
+import { isSoldOut } from '../../domain/inventory.ts'
 import { sellable } from '../../domain/pricing.ts'
 import { money } from '../../domain/util.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -27,7 +28,10 @@ export function ProductPage() {
     )
   }
 
-  const pres = product.presentations.find(p => p.id === presId) ?? product.presentations[0]
+  const out = (id: string) => isSoldOut(catalog, product.id, id)
+  const pres = product.presentations.find(p => p.id === presId) ?? product.presentations.find(p => !out(p.id)) ?? product.presentations[0]
+  const presOut = out(pres.id)
+  const canAdd = catalog.settings.open && !presOut
   const category = catalog.categories.find(c => c.id === product.categoryId)
   const related = catalog.products.filter(p => p.id !== product.id && p.categoryId === product.categoryId && sellable(p, catalog)).slice(0, 4)
   const photos = Math.max(1, product.images.length)
@@ -69,9 +73,9 @@ export function ProductPage() {
               <span className="field-label">Presentación</span>
               <div className="pres-list" role="radiogroup" aria-label="Presentación">
                 {product.presentations.map(p => (
-                  <button key={p.id} role="radio" aria-checked={p.id === pres.id} className={`pres ${p.id === pres.id ? 'on' : ''}`} onClick={() => setPresId(p.id)}>
+                  <button key={p.id} role="radio" aria-checked={p.id === pres.id} className={`pres ${p.id === pres.id ? 'on' : ''} ${out(p.id) ? 'is-out' : ''}`} onClick={() => setPresId(p.id)}>
                     <strong>{p.label}</strong>
-                    <span className="num">{money(p.price)}</span>
+                    <span className="num">{out(p.id) ? 'Agotado' : money(p.price)}</span>
                   </button>
                 ))}
               </div>
@@ -80,10 +84,11 @@ export function ProductPage() {
 
           <div className="pd-buy">
             <Stepper value={qty} onChange={v => setQty(Math.max(1, v))} />
-            <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!catalog.settings.open}>
-              <Icon name="cart" size={19} /> Agregar · <span className="num">{money(pres.price * qty)}</span>
+            <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
+              {presOut ? 'Agotado' : <><Icon name="cart" size={19} /> Agregar · <span className="num">{money(pres.price * qty)}</span></>}
             </button>
           </div>
+          {presOut && <p className="pd-out">Esta presentación se agotó. Escríbenos por WhatsApp para saber cuándo vuelve.</p>}
           {!catalog.settings.open && <p className="faint">La tienda no está recibiendo pedidos en este momento.</p>}
 
           <ul className="pd-perks">
@@ -106,7 +111,7 @@ export function ProductPage() {
           <span className="faint small">{pres.label}</span>
           <strong className="num">{money(pres.price * qty)}</strong>
         </div>
-        <button className="btn btn-accent" onClick={add} disabled={!catalog.settings.open}>Agregar al carrito</button>
+        <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{presOut ? 'Agotado' : 'Agregar al carrito'}</button>
       </div>
     </div>
   )

@@ -51,6 +51,11 @@ export async function reportWorkbook(r: Report, from: string, to: string) {
     { header: 'Ganancia', key: 'gan', width: 13, style: { numFmt: MONEY } },
     { header: 'Medio de pago', key: 'pago', width: 14 },
     { header: 'Estado', key: 'estado', width: 14 },
+    { header: 'Factura', key: 'factura', width: 12 },
+    { header: 'Documento', key: 'doc', width: 18 },
+    { header: 'Nombre o razón social', key: 'fnombre', width: 26 },
+    { header: 'Correo factura', key: 'fcorreo', width: 24 },
+    { header: 'Número de factura', key: 'fnum', width: 16 },
   ]
   for (const o of r.orders) {
     const cost = costOf(o)
@@ -59,6 +64,9 @@ export async function reportWorkbook(r: Report, from: string, to: string) {
       dir: o.address, prod: o.lines.map(l => `${l.qty} x ${l.name} ${l.presentation}`).join(', '),
       sub: o.subtotal, dom: o.delivery, total: o.total, costo: cost, gan: o.subtotal - cost,
       pago: o.payment.method.toUpperCase(), estado: STATUS_LABEL[o.status],
+      factura: o.invoice.status === 'no_aplica' ? '' : o.invoice.status === 'emitida' ? 'Emitida' : 'Pendiente',
+      doc: o.billing ? `${o.billing.docType} ${o.billing.docNumber}` : '',
+      fnombre: o.billing?.name ?? '', fcorreo: o.billing?.email ?? '', fnum: o.invoice.number ?? '',
     }).getCell('fecha').numFmt = 'dd/mm/yyyy hh:mm'
   }
   style(ped)

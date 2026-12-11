@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { BRAND, whatsappLink } from '../../brand.ts'
+import { whatsappLink } from '../../brand.ts'
 import { useCatalog, useSnapshot, useStore } from '../../data/hooks.tsx'
 import { FLOW, STATUS_LABEL, STATUS_NOTE } from '../../domain/orders.ts'
 import { fmtDateTime, money } from '../../domain/util.ts'
@@ -100,9 +100,17 @@ export function OrderPage() {
         </ul>
         <dl className="sum-totals">
           <div><dt>Subtotal</dt><dd className="num">{money(order.subtotal)}</dd></div>
-          <div><dt>Domicilio · {order.zoneName}</dt><dd className="num">{money(order.delivery)}</dd></div>
+          <div><dt>Domicilio · {order.zoneName}</dt><dd className="num">{order.delivery === 0 ? 'Gratis' : money(order.delivery)}</dd></div>
           <div className="sum-total"><dt>Total pagado</dt><dd className="num">{money(order.total)}</dd></div>
         </dl>
+        {order.invoice.status !== 'no_aplica' && (
+          <p className="track-invoice">
+            <Icon name="list" size={17} />
+            {order.invoice.status === 'emitida'
+              ? <>Factura electrónica emitida{order.invoice.number ? ` · ${order.invoice.number}` : ''}. Te llegó a {order.billing?.email}.</>
+              : <>Tu factura electrónica está en proceso y te llega a {order.billing?.email}.</>}
+          </p>
+        )}
         <div className="track-addr">
           <Icon name="pin" size={18} />
           <div><strong>{order.address}</strong>{order.notes && <span className="faint">{order.notes}</span>}</div>
@@ -110,7 +118,7 @@ export function OrderPage() {
       </div>
 
       <div className="track-actions">
-        <a className="btn btn-wa" href={whatsappLink(`Hola ${BRAND.name}, tengo una pregunta sobre mi pedido #${order.num} con código ${order.code}`, settings.whatsapp)} target="_blank" rel="noreferrer">
+        <a className="btn btn-wa" href={whatsappLink(`Hola ${settings.storeName}, tengo una pregunta sobre mi pedido #${order.num} con código ${order.code}`, settings.whatsapp)} target="_blank" rel="noreferrer">
           <WhatsAppIcon size={19} /> Escribir por WhatsApp
         </a>
         <Link className="btn btn-ghost" to="/tienda">Seguir comprando</Link>

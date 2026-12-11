@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { rememberCustomer, rememberOrder, savedCustomer, useCart } from '../../data/cart.tsx'
 import { useCatalog, useStore } from '../../data/hooks.tsx'
 import { paymentsAreReal, redirectToWompi } from '../../data/payments.ts'
-import { priceLines, subtotalOf } from '../../domain/pricing.ts'
+import { billingProblem, deliveryFee, DOC_TYPES, priceLines, subtotalOf } from '../../domain/pricing.ts'
 import { money } from '../../domain/util.ts'
-import type { Order, PaymentMethod } from '../../domain/types.ts'
+import type { Billing, Order, PaymentMethod } from '../../domain/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Empty, Field, Sheet, Spinner } from '../../ui/kit.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
@@ -34,12 +34,17 @@ export function Checkout() {
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
   const [pending, setPending] = useState<Order | null>(null)
+  const [wantsInvoice, setWantsInvoice] = useState(false)
+  const [billing, setBilling] = useState<Billing>({ docType: 'CC', docNumber: '', name: '', email: '' })
+  const billingOn = catalog.settings.billingEnabled
 
   const { lines } = priceLines(cart.items, catalog)
   const subtotal = subtotalOf(lines)
   const zone = catalog.zones.find(z => z.id === zoneId)
-  const delivery = zone?.fee ?? 0
+  const delivery = zone ? deliveryFee(catalog.settings, subtotal, zone) : 0
   const total = subtotal + delivery
+  const freeFrom = catalog.settings.freeDeliveryFrom
+  const freeShort = freeFrom > 0 ? Math.max(0, freeFrom - subtotal) : 0
 
   if (!lines.length && !pending) {
     return (
@@ -57,6 +62,10 @@ export function Checkout() {
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Revisa el correo'
     if (!zoneId) e.zone = 'Elige tu zona'
     if (!address.trim()) e.address = 'Escribe la dirección'
+    if (billingOn && wantsInvoice) {
+      const problem = billingProblem(billing)
+      if (problem) e.billing = problem
+    }
     setErrors(e)
     return !Object.keys(e).length
   }
@@ -68,7 +77,10 @@ export function Checkout() {
     setBusy(true)
     try {
       rememberCustomer({ name, phone, email, zoneId, address, notes })
-      const order = await store.placeOrder({ customer: { name, phone, email }, zoneId, address, notes, items: cart.items }, method)
+      const order = await store.placeOrder({
+        customer: { name, phone, email }, zoneId, address, notes, items: cart.items,
+        billing: billingOn && wantsInvoice ? billing : null,
+      }, method)
       rememberOrder(order.code)
       if (paymentsAreReal) {
         await redirectToWompi(order)
@@ -126,6 +138,12 @@ export function Checkout() {
                 {catalog.zones.map(z => <option key={z.id} value={z.id}>{z.name} · domicilio {money(z.fee)}</option>)}
               </select>
             </Field>
+            {freeFrom > 0 && (
+              <p className={`co-free ${freeShort === 0 ? 'on' : ''}`}>
+                <Icon name="truck" size={16} />
+                {freeShort === 0 ? 'Tu domicilio es gratis.' : <>Te faltan <strong>{money(freeShort)}</strong> para el domicilio gratis.</>}
+              </p>
+            )}
             <Field label="Dirección" error={errors.address}>
               <input className="input" autoComplete="street-address" placeholder="Calle, número, apartamento" value={address} onChange={e => setAddress(e.target.value)} />
             </Field>
@@ -134,6 +152,35 @@ export function Checkout() {
             </Field>
             <p className="faint small co-hours"><Icon name="clock" size={15} /> {catalog.settings.hours}</p>
           </section>
+
+          {billingOn && (
+            <section className="co-card">
+              <label className="co-check">
+                <input type="checkbox" checked={wantsInvoice} onChange={e => setWantsInvoice(e.target.checked)} />
+                <span><strong>Quiero factura electrónica</strong><span className="faint small">Te llega al correo que escribas aquí.</span></span>
+              </label>
+              {wantsInvoice && (
+                <div className="stack">
+                  <div className="grid-2">
+                    <Field label="Tipo de documento">
+                      <select className="select" value={billing.docType} onChange={e => setBilling({ ...billing, docType: e.target.value as Billing['docType'] })}>
+                        {DOC_TYPES.map(d => <option key={d.id} value={d.id}>{d.label}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="Número de documento">
+                      <input className="input" inputMode={billing.docType === 'PP' ? 'text' : 'numeric'} value={billing.docNumber} onChange={e => setBilling({ ...billing, docNumber: e.target.value })} />
+                    </Field>
+                  </div>
+                  <Field label={billing.docType === 'NIT' ? 'Razón social' : 'Nombre completo'}>
+                    <input className="input" value={billing.name} onChange={e => setBilling({ ...billing, name: e.target.value })} />
+                  </Field>
+                  <Field label="Correo para la factura" error={errors.billing}>
+                    <input className="input" type="email" value={billing.email} onChange={e => setBilling({ ...billing, email: e.target.value })} />
+                  </Field>
+                </div>
+              )}
+            </section>
+          )}
 
           <section className="co-card">
             <h2 className="co-h"><span>3</span> Pago</h2>
@@ -171,7 +218,7 @@ export function Checkout() {
             </ul>
             <dl className="sum-totals">
               <div><dt>Subtotal</dt><dd className="num">{money(subtotal)}</dd></div>
-              <div><dt>Domicilio{zone ? ` · ${zone.name}` : ''}</dt><dd className="num">{zone ? money(delivery) : 'Elige tu zona'}</dd></div>
+              <div><dt>Domicilio{zone ? ` · ${zone.name}` : ''}</dt><dd className="num">{zone ? (delivery === 0 ? 'Gratis' : money(delivery)) : 'Elige tu zona'}</dd></div>
               <div className="sum-total"><dt>Total</dt><dd className="num">{money(total)}</dd></div>
             </dl>
             {fail && <p className="co-fail"><Icon name="alert" size={17} /> {fail}</p>}

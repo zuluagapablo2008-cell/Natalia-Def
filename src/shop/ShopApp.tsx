@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
-import { BRAND, whatsappLink } from '../brand.ts'
+import { phoneDisplay, whatsappLink } from '../brand.ts'
 import { useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
 import { useSnapshot } from '../data/hooks.tsx'
@@ -13,6 +13,7 @@ import { Checkout } from './pages/Checkout.tsx'
 import { Home } from './pages/Home.tsx'
 import { MyOrders } from './pages/MyOrders.tsx'
 import { OrderPage } from './pages/OrderPage.tsx'
+import { Policies } from './pages/Policies.tsx'
 import { ProductPage } from './pages/ProductPage.tsx'
 
 function Header() {
@@ -42,7 +43,7 @@ function Header() {
   return (
     <header className="hdr">
       <div className="hdr-row wrap">
-        <Link to="/" aria-label={`${BRAND.name}, inicio`}><Logo /></Link>
+        <Link to="/" aria-label="Inicio"><Logo /></Link>
         <nav className="hdr-nav" aria-label="Categorías">
           <NavLink to="/tienda" end>Todo</NavLink>
           {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
@@ -70,29 +71,49 @@ function Header() {
   )
 }
 
+/** Acepta "@usuario" o el enlace completo. */
+function socialUrl(value: string, base: string) {
+  const v = value.trim()
+  if (!v) return ''
+  if (/^https?:\/\//.test(v)) return v
+  return base + v.replace(/^@/, '')
+}
+
 function Footer() {
   const { settings } = useCatalog()
+  const socials = ([
+    ['Instagram', socialUrl(settings.instagram, 'https://www.instagram.com/')],
+    ['Facebook', socialUrl(settings.facebook, 'https://www.facebook.com/')],
+    ['TikTok', socialUrl(settings.tiktok, 'https://www.tiktok.com/@')],
+  ] as const).filter(([, url]) => url)
   return (
     <footer className="ftr">
       <div className="wrap ftr-grid">
         <div>
           <Logo light />
-          <p className="ftr-tag">{BRAND.tagline}. Productos del mar seleccionados, empacados al vacío y entregados en frío en {BRAND.city}.</p>
+          <p className="ftr-tag">{settings.tagline}{settings.tagline ? '. ' : ''}Productos del mar seleccionados, empacados al vacío y entregados en frío{settings.city ? ` en ${settings.city}` : ''}.</p>
+          {socials.length > 0 && (
+            <div className="ftr-social">
+              {socials.map(([label, url]) => <a key={label} href={url} target="_blank" rel="noreferrer">{label}</a>)}
+            </div>
+          )}
         </div>
         <div>
           <h4>Tienda</h4>
           <Link to="/tienda">Todos los productos</Link>
           <Link to="/mis-pedidos">Mis pedidos</Link>
+          {settings.policies && <Link to="/politicas">Envíos y devoluciones</Link>}
         </div>
         <div>
           <h4>Contacto</h4>
-          <a href={whatsappLink('Hola, tengo una pregunta', settings.whatsapp)} target="_blank" rel="noreferrer">WhatsApp {BRAND.whatsappDisplay}</a>
-          <a href={`mailto:${BRAND.email}`}>{BRAND.email}</a>
+          <a href={whatsappLink('Hola, tengo una pregunta', settings.whatsapp)} target="_blank" rel="noreferrer">WhatsApp {phoneDisplay(settings.whatsapp)}</a>
+          {settings.email && <a href={`mailto:${settings.email}`}>{settings.email}</a>}
+          {settings.address && <span>{settings.address}</span>}
           <span>{settings.hours}</span>
         </div>
       </div>
       <div className="wrap ftr-legal">
-        <span>© {new Date().getFullYear()} {BRAND.name}</span>
+        <span>© {new Date().getFullYear()} {settings.storeName}</span>
         <span>Pagos seguros con Wompi</span>
       </div>
     </footer>
@@ -110,11 +131,12 @@ export function ShopApp() {
   const { settings } = snap.catalog
   const { pathname } = useLocation()
   const inCheckout = pathname === '/pagar'
+  useEffect(() => { document.title = settings.storeName }, [settings.storeName])
   return (
     <div className="shop">
       <ScrollTop />
       {!settings.open ? (
-        <div className="notice notice-closed">En este momento no estamos recibiendo pedidos. Puedes ver el catálogo y escribirnos por WhatsApp.</div>
+        <div className="notice notice-closed">{settings.closedMessage || 'En este momento no estamos recibiendo pedidos. Puedes ver el catálogo y escribirnos por WhatsApp.'}</div>
       ) : settings.notice ? (
         <div className="notice"><Icon name="snow" size={15} /> {settings.notice}</div>
       ) : null}
@@ -130,6 +152,7 @@ export function ShopApp() {
           <Route path="/pagar" element={<Checkout />} />
           <Route path="/pedido/:code" element={<OrderPage />} />
           <Route path="/mis-pedidos" element={<MyOrders />} />
+          <Route path="/politicas" element={<Policies />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
         )}

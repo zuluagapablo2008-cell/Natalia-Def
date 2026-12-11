@@ -1,10 +1,15 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
+import { stockKey } from '../domain/inventory.ts'
 import { advance, cancel, canCancel, isPaid } from '../domain/orders.ts'
+import { defaultSettings } from '../domain/seed.ts'
 import { uid } from '../domain/util.ts'
-import type { Catalog, Category, Courier, Order, OrderDraft, PaymentMethod, Product, Settings, Zone } from '../domain/types.ts'
+import type {
+  Catalog, Category, Courier, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, Zone,
+} from '../domain/types.ts'
 import {
-  costsOf, jsonToOrder, productToRow, rowToCategory, rowToCourier, rowToOrder, rowToProduct, rowToSettings, rowToZone,
-  settingsToRow, type CategoryRow, type CostRow, type CourierRow, type OrderRow, type ProductRow, type SettingsRow, type ZoneRow,
+  costsOf, jsonToOrder, productToRow, rowToCategory, rowToCourier, rowToMovement, rowToOrder, rowToProduct, rowToSettings,
+  rowToStock, rowToZone, settingsToRow, SETTINGS_COLUMNS, type CategoryRow, type CostRow, type CourierRow, type InventoryRow,
+  type MovementRow, type OrderRow, type ProductRow, type SettingsRow, type ZoneRow,
 } from './supabaseMappers.ts'
 import { StoreError, type ShopStore, type Snapshot } from './store.ts'
 
@@ -36,9 +41,15 @@ function signInMessage(e: { code?: string; status?: number }) {
 }
 
 const emptyCatalog = (): Catalog => ({
-  categories: [], products: [], zones: [], couriers: [],
-  settings: { open: true, notice: '', hours: '', minOrder: 0, whatsapp: '', demoPayments: true },
+  categories: [], products: [], zones: [], couriers: [], settings: defaultSettings(), inventory: [], soldOut: [],
 })
+
+function passwordMessage(e: { code?: string; message?: string }) {
+  if (e.code === 'weak_password') return 'La contraseña es muy débil. Usa al menos 8 caracteres, con letras y números.'
+  if (e.code === 'same_password') return 'La contraseña nueva debe ser distinta a la actual.'
+  if (e.code === 'reauthentication_needed') return 'Por seguridad, sal del panel, vuelve a entrar e intenta de nuevo.'
+  return 'No se pudo cambiar la contraseña. Intenta de nuevo.'
+}
 
 /**
  * Datos en Supabase. El catálogo es público, la dueña entra con correo y contraseña
@@ -59,6 +70,8 @@ export class SupabaseStore implements ShopStore {
   private ownerChannel: RealtimeChannel | null = null
   private lastUpdate = ''
   private catalogTimer: ReturnType<typeof setTimeout> | null = null
+  private stockTimer: ReturnType<typeof setTimeout> | null = null
+  private loadingOwner = false
 
   constructor() {
     this.sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -118,7 +131,7 @@ export class SupabaseStore implements ShopStore {
 
   private async loadCatalog() {
     const [s, c, p, z] = await Promise.all([
-      this.sb.from('settings').select('open, notice, hours, min_order, whatsapp, demo_payments').eq('id', 1).single<SettingsRow>(),
+      this.sb.from('settings').select(SETTINGS_COLUMNS).eq('id', 1).single<SettingsRow>(),
       this.sb.from('categories').select('*').order('position').returns<CategoryRow[]>(),
       this.sb.from('products').select('*').order('name').returns<ProductRow[]>(),
       this.sb.from('zones').select('*').order('name').returns<ZoneRow[]>(),
@@ -131,6 +144,26 @@ export class SupabaseStore implements ShopStore {
       zones: (z.data ?? []).map(rowToZone),
     })
     this.rebuildProducts()
+    await this.loadAvailability()
+  }
+
+  /** Lo único que la tienda sabe del inventario: qué presentaciones están agotadas. */
+  private async loadAvailability() {
+    const { data, error } = await this.sb.rpc('availability')
+    if (error) return
+    const rows = (data ?? []) as { product_id: string; presentation_id: string; available: boolean }[]
+    this.setCatalog({ soldOut: rows.filter(r => !r.available).map(r => stockKey(r.product_id, r.presentation_id)) })
+  }
+
+  private async loadInventory() {
+    if (!this.snap.authorized && !this.loadingOwner) return
+    const { data, error } = await this.sb.from('inventory').select('*').returns<InventoryRow[]>()
+    if (error) fail(error)
+    this.setCatalog({ inventory: (data ?? []).map(rowToStock) })
+  }
+
+  private async refreshStock() {
+    await Promise.all([this.loadAvailability(), this.loadInventory().catch(() => {})])
   }
 
   private subscribePublic() {
@@ -151,6 +184,8 @@ export class SupabaseStore implements ShopStore {
       await this.sb.auth.signOut()
       throw new StoreError('Esta cuenta no tiene acceso al panel.')
     }
+    this.loadingOwner = true
+    await this.loadInventory().finally(() => { this.loadingOwner = false })
     const [costs, couriers, orders] = await Promise.all([
       this.sb.from('product_costs').select('*').returns<CostRow[]>(),
       this.sb.from('couriers').select('*').order('name').returns<CourierRow[]>(),
@@ -172,7 +207,7 @@ export class SupabaseStore implements ShopStore {
     this.ownerChannel = null
     this.ownerOrders = []
     this.rows.costs = {}
-    this.setCatalog({ couriers: [] })
+    this.setCatalog({ couriers: [], inventory: [] })
     this.rebuildProducts()
     this.publishOrders()
     this.set({ authorized: false })
@@ -187,11 +222,16 @@ export class SupabaseStore implements ShopStore {
           this.upsertOwnerOrder(rowToOrder(row))
         }
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'inventory' }, () => {
+        if (this.stockTimer) clearTimeout(this.stockTimer)
+        this.stockTimer = setTimeout(() => { void this.refreshStock() }, 300)
+      })
       .subscribe()
   }
 
   /** Respaldo del tiempo real: trae lo que cambió desde la última vez. */
   private async poll() {
+    void this.loadAvailability()
     if (!this.snap.authorized) return
     let q = this.sb.from('orders').select('*').eq('payment_status', 'aprobado').order('updated_at').limit(500)
     if (this.lastUpdate) q = q.gt('updated_at', this.lastUpdate)
@@ -221,6 +261,7 @@ export class SupabaseStore implements ShopStore {
     if (error) fail(error)
     const o = this.remember(jsonToOrder(data as Order))
     void this.poll()
+    void this.refreshStock()
     return o
   }
 
@@ -369,6 +410,44 @@ export class SupabaseStore implements ShopStore {
     const o = this.ownerOrders.find(x => x.id === id)
     if (o && !canCancel(o)) throw new StoreError('Un pedido enviado ya no se puede cancelar.')
     await this.editOrder(id, x => cancel(x))
+    // La base de datos devuelve las unidades al inventario al cancelar.
+    void this.refreshStock()
+  }
+
+  async setInvoice(id: string, status: InvoiceStatus, number: string | null) {
+    const { data, error } = await this.sb.from('orders')
+      .update({ invoice_status: status, invoice_number: number?.trim() || null, invoice_at: status === 'emitida' ? new Date().toISOString() : null })
+      .eq('id', id).select('*').returns<OrderRow[]>()
+    if (error) fail(error)
+    if (data?.[0]) this.upsertOwnerOrder(rowToOrder(data[0]))
+  }
+
+  // ------------------------------------------------------------- inventario
+  async configureStock(productId: string, presentationId: string, tracked: boolean, minStock: number) {
+    const { error } = await this.sb.rpc('inventory_config', { p_product: productId, p_pres: presentationId, p_tracked: tracked, p_min: Math.max(0, Math.floor(minStock)) })
+    if (error) fail(error)
+    await this.refreshStock()
+  }
+
+  async recordStock(productId: string, presentationId: string, kind: 'entrada' | 'ajuste', qty: number, note: string, unitCost: number | null) {
+    const { error } = await this.sb.rpc('inventory_record', {
+      p_product: productId, p_pres: presentationId, p_kind: kind, p_qty: qty, p_note: note.trim(), p_unit_cost: unitCost,
+    })
+    if (error) fail(error)
+    await this.refreshStock()
+  }
+
+  async loadMovements(productId: string, presentationId: string) {
+    const { data, error } = await this.sb.from('inventory_movements').select('*')
+      .eq('product_id', productId).eq('presentation_id', presentationId)
+      .order('id', { ascending: false }).limit(200).returns<MovementRow[]>()
+    if (error) fail(error)
+    return (data ?? []).map(rowToMovement)
+  }
+
+  async changePassword(password: string) {
+    const { error } = await this.sb.auth.updateUser({ password })
+    if (error) throw new StoreError(passwordMessage(error))
   }
 
   async assignCourier(id: string, courierId: string | null) {

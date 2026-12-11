@@ -15,6 +15,8 @@
 --   * Los clientes no escriben en las tablas. Crean pedidos con place_order, que calcula
 --     los precios con los del catálogo, y consultan el suyo con get_order usando su código.
 --   * demo_payments permite aprobar pagos sin cobrar, para probar. Se apaga al conectar Wompi.
+--   * El inventario solo lo ve la dueña. La tienda solo sabe si algo está disponible o agotado.
+--     Se descuenta al aprobarse el pago y se devuelve si el pedido se cancela.
 -- =============================================================================
 
 create extension if not exists pgcrypto;
@@ -31,6 +33,24 @@ create table if not exists public.settings (
   updated_at    timestamptz not null default now()
 );
 insert into public.settings (id) values (1) on conflict (id) do nothing;
+
+-- Ajustes agregados después: datos de la tienda, portada, domicilio gratis, inventario, políticas y facturación.
+alter table public.settings add column if not exists store_name         text not null default 'G&O Market' check (char_length(store_name) between 1 and 60);
+alter table public.settings add column if not exists tagline            text not null default 'Del mar a tu cocina' check (char_length(tagline) <= 80);
+alter table public.settings add column if not exists hero_title         text not null default 'Salmón y mariscos frescos, en tu puerta hoy' check (char_length(hero_title) <= 120);
+alter table public.settings add column if not exists hero_text          text not null default 'Cortes listos para cocinar en casa, empacados al vacío y entregados en frío.' check (char_length(hero_text) <= 240);
+alter table public.settings add column if not exists closed_message     text not null default '' check (char_length(closed_message) <= 200);
+alter table public.settings add column if not exists city               text not null default 'Medellín' check (char_length(city) <= 60);
+alter table public.settings add column if not exists address            text not null default '' check (char_length(address) <= 160);
+alter table public.settings add column if not exists email              text not null default '' check (char_length(email) <= 120);
+alter table public.settings add column if not exists instagram          text not null default '' check (char_length(instagram) <= 200);
+alter table public.settings add column if not exists facebook           text not null default '' check (char_length(facebook) <= 200);
+alter table public.settings add column if not exists tiktok             text not null default '' check (char_length(tiktok) <= 200);
+alter table public.settings add column if not exists free_delivery_from integer not null default 0 check (free_delivery_from >= 0);
+alter table public.settings add column if not exists low_stock_default  integer not null default 3 check (low_stock_default >= 0);
+alter table public.settings add column if not exists sell_without_stock boolean not null default false;
+alter table public.settings add column if not exists policies           text not null default '' check (char_length(policies) <= 4000);
+alter table public.settings add column if not exists billing_enabled    boolean not null default false;
 
 create or replace function public.touch_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
@@ -72,6 +92,7 @@ create table if not exists public.products (
   created_at    timestamptz not null default now()
 );
 create index if not exists products_category_idx on public.products (category_id);
+alter table public.settings add column if not exists hero_product_id text references public.products (id) on delete set null;
 
 -- Costo de cada presentación, { "1kg": 60000 }. Solo lo ve la dueña.
 create table if not exists public.product_costs (
@@ -119,12 +140,51 @@ create table if not exists public.orders (
   courier_id        text references public.couriers (id) on delete set null,
   history           jsonb not null default '[]'::jsonb check (jsonb_typeof(history) = 'array')
 );
+-- Agregado después: factura electrónica e inventario.
+-- billing = { docType: CC | NIT | CE | PP, docNumber, name, email } cuando el cliente pide factura.
+alter table public.orders add column if not exists billing        jsonb check (billing is null or jsonb_typeof(billing) = 'object');
+alter table public.orders add column if not exists invoice_status text not null default 'no_aplica' check (invoice_status in ('no_aplica', 'pendiente', 'emitida'));
+alter table public.orders add column if not exists invoice_number text check (char_length(invoice_number) <= 40);
+alter table public.orders add column if not exists invoice_at     timestamptz;
+-- true cuando ya se descontó del inventario, para no descontar dos veces ni devolver lo que no salió.
+alter table public.orders add column if not exists stock_applied  boolean not null default false;
 create index if not exists orders_paid_idx on public.orders (payment_status, num desc);
 create index if not exists orders_updated_idx on public.orders (updated_at desc);
 
 drop trigger if exists orders_touch on public.orders;
 create trigger orders_touch before update on public.orders
   for each row execute function public.touch_updated_at();
+
+-- --------------------------------------------------------------- inventario --
+-- Existencias por presentación. Una presentación sin fila aquí no se controla: siempre está disponible.
+create table if not exists public.inventory (
+  product_id      text not null references public.products (id) on delete cascade,
+  presentation_id text not null check (char_length(presentation_id) between 1 and 64),
+  tracked         boolean not null default true,
+  stock           integer not null default 0,
+  min_stock       integer not null default 3 check (min_stock >= 0),
+  updated_at      timestamptz not null default now(),
+  primary key (product_id, presentation_id)
+);
+
+drop trigger if exists inventory_touch on public.inventory;
+create trigger inventory_touch before update on public.inventory
+  for each row execute function public.touch_updated_at();
+
+-- Cada entrada y salida queda anotada: ventas, devoluciones por cancelación, compras y ajustes de conteo.
+create table if not exists public.inventory_movements (
+  id              bigint generated always as identity primary key,
+  product_id      text not null references public.products (id) on delete cascade,
+  presentation_id text not null,
+  change          integer not null,
+  stock_after     integer not null,
+  kind            text not null check (kind in ('venta', 'devolucion', 'entrada', 'ajuste')),
+  note            text not null default '' check (char_length(note) <= 200),
+  unit_cost       integer check (unit_cost >= 0),
+  order_num       bigint,
+  created_at      timestamptz not null default now()
+);
+create index if not exists inventory_movements_item_idx on public.inventory_movements (product_id, presentation_id, id desc);
 
 -- ---------------------------------------------------------------------- RLS --
 alter table public.settings      enable row level security;
@@ -135,6 +195,8 @@ alter table public.product_costs enable row level security;
 alter table public.zones         enable row level security;
 alter table public.couriers      enable row level security;
 alter table public.orders        enable row level security;
+alter table public.inventory     enable row level security;
+alter table public.inventory_movements enable row level security;
 
 -- Catálogo: lectura pública, escritura de la dueña.
 do $$
@@ -161,6 +223,11 @@ drop policy if exists settings_owner_update on public.settings;
 create policy settings_owner_update on public.settings for update to authenticated
   using ((select public.is_owner())) with check ((select public.is_owner()));
 
+drop policy if exists inventory_owner_read on public.inventory;
+create policy inventory_owner_read on public.inventory for select to authenticated using ((select public.is_owner()));
+drop policy if exists inventory_movements_owner_read on public.inventory_movements;
+create policy inventory_movements_owner_read on public.inventory_movements for select to authenticated using ((select public.is_owner()));
+
 drop policy if exists orders_owner_read on public.orders;
 create policy orders_owner_read on public.orders for select to authenticated using ((select public.is_owner()));
 drop policy if exists orders_owner_update on public.orders;
@@ -175,6 +242,9 @@ grant insert, update, delete on public.categories, public.products, public.zones
 grant select, insert, update, delete on public.product_costs, public.couriers to authenticated;
 grant update on public.settings to authenticated;
 grant select on public.orders to authenticated;
+-- El inventario se lee directo, pero solo cambia con las funciones de más abajo, para que cada cambio quede anotado.
+grant select on public.inventory, public.inventory_movements to authenticated;
+revoke insert, update, delete, truncate on public.inventory, public.inventory_movements from anon, authenticated;
 
 -- Defensa extra: nadie crea ni borra pedidos directo, ni toca la lista de dueñas, ni sus columnas de pago.
 revoke all on public.owners from anon, authenticated;
@@ -184,7 +254,7 @@ revoke insert, delete, truncate on public.settings from anon, authenticated;
 revoke update on public.settings from anon;
 -- La dueña solo cambia el estado, el domiciliario y el historial. Lo del pago y los valores no se tocan.
 revoke update on public.orders from authenticated;
-grant update (status, courier_id, history) on public.orders to authenticated;
+grant update (status, courier_id, history, invoice_status, invoice_number, invoice_at) on public.orders to authenticated;
 
 -- ------------------------------------------------------------------ ayudas --
 -- El pedido como lo ve el cliente: sin costos ni domiciliario.
@@ -198,7 +268,9 @@ language sql stable set search_path = '' as $$
     'subtotal', o.subtotal, 'delivery', o.delivery, 'total', o.total,
     'payment', jsonb_build_object('method', o.payment_method, 'status', o.payment_status,
                                   'reference', o.payment_reference, 'paidAt', o.paid_at),
-    'status', o.status, 'courierId', null, 'history', o.history
+    'status', o.status, 'courierId', null, 'history', o.history,
+    'billing', o.billing,
+    'invoice', jsonb_build_object('status', o.invoice_status, 'number', o.invoice_number, 'at', o.invoice_at)
   );
 $$;
 
@@ -234,6 +306,9 @@ declare
   v_phone text := trim(coalesce(p #>> '{customer,phone}', ''));
   v_email text := trim(coalesce(p #>> '{customer,email}', ''));
   v_addr  text := trim(coalesce(p ->> 'address', ''));
+  v_bill  jsonb := null;
+  v_fee   int;
+  inv     public.inventory;
   o public.orders;
 begin
   select * into s from public.settings where id = 1;
@@ -266,6 +341,16 @@ begin
       raise exception 'Algún producto de tu carrito ya no está disponible. Revisa el carrito.';
     end if;
 
+    if not s.sell_without_stock then
+      select * into inv from public.inventory i where i.product_id = prod.id and i.presentation_id = pres ->> 'id';
+      if found and inv.tracked and inv.stock < qty then
+        if inv.stock <= 0 then
+          raise exception '% % se agotó. Quítalo del carrito para continuar.', prod.name, pres ->> 'label';
+        end if;
+        raise exception 'Solo quedan % de % %. Baja la cantidad en el carrito.', inv.stock, prod.name, pres ->> 'label';
+      end if;
+    end if;
+
     price := (pres ->> 'price')::int;
     cost := coalesce((select (pc.costs ->> (pres ->> 'id'))::int from public.product_costs pc where pc.product_id = prod.id), 0);
     v_lines := v_lines || jsonb_build_array(jsonb_build_object(
@@ -275,11 +360,25 @@ begin
   end loop;
 
   if v_sub < s.min_order then raise exception 'Tu pedido no alcanza el valor mínimo.'; end if;
+  v_fee := case when s.free_delivery_from > 0 and v_sub >= s.free_delivery_from then 0 else z.fee end;
+
+  if s.billing_enabled and jsonb_typeof(p -> 'billing') = 'object' then
+    v_bill := jsonb_build_object(
+      'docType',   coalesce(p #>> '{billing,docType}', ''),
+      'docNumber', left(regexp_replace(coalesce(p #>> '{billing,docNumber}', ''), '[^0-9A-Za-z-]', '', 'g'), 20),
+      'name',      left(trim(coalesce(p #>> '{billing,name}', '')), 120),
+      'email',     left(trim(coalesce(p #>> '{billing,email}', '')), 200));
+    if v_bill ->> 'docType' not in ('CC', 'NIT', 'CE', 'PP') then raise exception 'Elige el tipo de documento para la factura.'; end if;
+    if char_length(v_bill ->> 'docNumber') < 5 then raise exception 'Escribe el número de documento para la factura.'; end if;
+    if v_bill ->> 'name' = '' then raise exception 'Escribe el nombre o la razón social para la factura.'; end if;
+    if v_bill ->> 'email' !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then raise exception 'Escribe el correo donde te llega la factura.'; end if;
+  end if;
 
   insert into public.orders (code, customer_name, customer_phone, customer_email, zone_id, zone_name,
-                             address, notes, lines, subtotal, delivery, total, payment_method)
+                             address, notes, lines, subtotal, delivery, total, payment_method, billing, invoice_status)
   values (public._new_code(), left(v_name, 120), left(v_phone, 30), left(v_email, 200), z.id, z.name,
-          left(v_addr, 300), left(trim(coalesce(p ->> 'notes', '')), 300), v_lines, v_sub, z.fee, v_sub + z.fee, p_method)
+          left(v_addr, 300), left(trim(coalesce(p ->> 'notes', '')), 300), v_lines, v_sub, v_fee, v_sub + v_fee, p_method,
+          v_bill, case when v_bill is null then 'no_aplica' else 'pendiente' end)
   returning * into o;
 
   update public.orders set payment_reference = o.code || '-' || o.num where id = o.id returning * into o;
@@ -312,6 +411,102 @@ begin
   return public._customer_order(o);
 end $$;
 
+-- --------------------------------------------------------- inventario: reglas --
+-- Mueve las existencias de una presentación y lo anota. Solo la usan las funciones de abajo.
+create or replace function public._stock_move(p_product text, p_pres text, p_change int, p_kind text,
+                                              p_note text, p_order bigint, p_unit_cost int default null) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_after int;
+begin
+  update public.inventory set stock = stock + p_change
+    where product_id = p_product and presentation_id = p_pres and tracked
+    returning stock into v_after;
+  if found then
+    insert into public.inventory_movements (product_id, presentation_id, change, stock_after, kind, note, unit_cost, order_num)
+    values (p_product, p_pres, p_change, v_after, p_kind, left(coalesce(p_note, ''), 200), p_unit_cost, p_order);
+  end if;
+end $$;
+
+-- Descuenta al aprobarse el pago y devuelve si se cancela, sea quien sea el que cambie el pedido.
+create or replace function public._orders_stock() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare l jsonb;
+begin
+  if new.payment_status = 'aprobado' and old.payment_status <> 'aprobado' and new.status <> 'cancelado' and not new.stock_applied then
+    for l in select value from jsonb_array_elements(new.lines) loop
+      if exists (select 1 from public.products where id = l ->> 'productId') then
+        perform public._stock_move(l ->> 'productId', l ->> 'presentationId', -(l ->> 'qty')::int, 'venta', 'Pedido #' || new.num, new.num);
+      end if;
+    end loop;
+    new.stock_applied := true;
+  elsif new.status = 'cancelado' and old.status <> 'cancelado' and new.stock_applied then
+    for l in select value from jsonb_array_elements(new.lines) loop
+      if exists (select 1 from public.products where id = l ->> 'productId') then
+        perform public._stock_move(l ->> 'productId', l ->> 'presentationId', (l ->> 'qty')::int, 'devolucion', 'Pedido #' || new.num || ' cancelado', new.num);
+      end if;
+    end loop;
+    new.stock_applied := false;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists orders_stock on public.orders;
+create trigger orders_stock before update on public.orders
+  for each row execute function public._orders_stock();
+
+-- La dueña decide qué presentaciones controla y desde cuántas unidades avisa.
+create or replace function public.inventory_config(p_product text, p_pres text, p_tracked boolean, p_min int) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_owner() then raise exception 'Solo la dueña puede cambiar el inventario.' using errcode = '42501'; end if;
+  if not exists (select 1 from public.products pr, jsonb_array_elements(pr.presentations) e
+                 where pr.id = p_product and e ->> 'id' = p_pres) then
+    raise exception 'Esa presentación ya no existe.';
+  end if;
+  insert into public.inventory (product_id, presentation_id, tracked, min_stock)
+  values (p_product, p_pres, p_tracked, greatest(coalesce(p_min, 0), 0))
+  on conflict (product_id, presentation_id) do update set tracked = excluded.tracked, min_stock = excluded.min_stock;
+end $$;
+
+-- Entrada de mercancía (suma) o ajuste por conteo (deja el número exacto que se contó).
+create or replace function public.inventory_record(p_product text, p_pres text, p_kind text, p_qty int,
+                                                   p_note text default '', p_unit_cost int default null) returns integer
+language plpgsql security definer set search_path = '' as $$
+declare cur int; v_change int;
+begin
+  if not public.is_owner() then raise exception 'Solo la dueña puede cambiar el inventario.' using errcode = '42501'; end if;
+  if p_kind not in ('entrada', 'ajuste') then raise exception 'Movimiento inválido.'; end if;
+  if p_qty is null or p_qty < 0 or (p_kind = 'entrada' and p_qty = 0) then raise exception 'Revisa la cantidad.'; end if;
+  if p_unit_cost is not null and p_unit_cost < 0 then raise exception 'Revisa el costo.'; end if;
+  perform public.inventory_config(p_product, p_pres, true,
+    coalesce((select min_stock from public.inventory where product_id = p_product and presentation_id = p_pres),
+             (select low_stock_default from public.settings where id = 1)));
+  update public.inventory set tracked = true where product_id = p_product and presentation_id = p_pres;
+  select stock into cur from public.inventory where product_id = p_product and presentation_id = p_pres for update;
+  v_change := case when p_kind = 'entrada' then p_qty else p_qty - cur end;
+  if v_change <> 0 or p_kind = 'ajuste' then
+    perform public._stock_move(p_product, p_pres, v_change, p_kind, p_note, null, p_unit_cost);
+  end if;
+  return cur + v_change;
+end $$;
+
+-- Lo único que la tienda sabe del inventario: si cada presentación se puede comprar.
+create or replace function public.availability() returns table (product_id text, presentation_id text, available boolean)
+language sql stable security definer set search_path = '' as $$
+  select i.product_id, i.presentation_id,
+         (not i.tracked) or i.stock > 0 or (select sell_without_stock from public.settings where id = 1)
+  from public.inventory i;
+$$;
+
+revoke all on function public._stock_move(text, text, int, text, text, bigint, int) from public, anon, authenticated;
+revoke all on function public._orders_stock() from public, anon, authenticated;
+revoke all on function public.inventory_config(text, text, boolean, int) from public, anon;
+revoke all on function public.inventory_record(text, text, text, int, text, int) from public, anon;
+revoke all on function public.availability() from public;
+grant execute on function public.inventory_config(text, text, boolean, int) to authenticated;
+grant execute on function public.inventory_record(text, text, text, int, text, int) to authenticated;
+grant execute on function public.availability() to anon, authenticated;
+
 revoke all on function public.place_order(jsonb, text) from public;
 revoke all on function public.get_order(text) from public;
 revoke all on function public.demo_settle_payment(text, boolean) from public;
@@ -340,7 +535,7 @@ create policy productos_owner_delete on storage.objects for delete to authentica
 do $$
 declare t text;
 begin
-  foreach t in array array['orders', 'products', 'categories', 'zones', 'settings'] loop
+  foreach t in array array['orders', 'products', 'categories', 'zones', 'settings', 'inventory'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

@@ -1,6 +1,7 @@
 import { FLOW } from './orders.ts'
 import { subtotalOf } from './pricing.ts'
-import type { Catalog, Category, Courier, Order, OrderLine, Presentation, Product, Zone } from './types.ts'
+import { BRAND } from '../brand.ts'
+import type { Catalog, Category, Courier, Order, OrderLine, Presentation, Product, Settings, StockItem, Zone } from './types.ts'
 
 /**
  * DATOS DE EJEMPLO para mostrar la plantilla.
@@ -82,6 +83,52 @@ export const SEED_COURIERS: Courier[] = [
   { id: 'c2', name: 'Camila', phone: '573000000002' },
 ]
 
+/** Ajustes con los que arranca una tienda nueva. */
+export function defaultSettings(): Settings {
+  return {
+    open: true,
+    notice: '',
+    hours: 'Lunes a sábado de 9 de la mañana a 6 de la tarde',
+    minOrder: 0,
+    whatsapp: BRAND.whatsapp,
+    demoPayments: true,
+    storeName: BRAND.name,
+    tagline: BRAND.tagline,
+    heroTitle: BRAND.heroTitle,
+    heroText: BRAND.heroText,
+    heroProductId: null,
+    closedMessage: '',
+    city: BRAND.city,
+    address: '',
+    email: '',
+    instagram: '',
+    facebook: '',
+    tiktok: '',
+    freeDeliveryFrom: 0,
+    lowStockDefault: 3,
+    sellWithoutStock: false,
+    policies: '',
+    billingEnabled: false,
+  }
+}
+
+/** Existencias de ejemplo. Lo que no está aquí arranca sin controlar. */
+export const SEED_STOCK: StockItem[] = [
+  ['salmon-filete', '500g', 14, 4], ['salmon-filete', '1kg', 9, 3],
+  ['atun-lomo', '500g', 6, 3], ['atun-lomo', '1kg', 2, 3],
+  ['tilapia-filete', '1kg', 18, 5],
+  ['salmon-ahumado', '200g', 11, 4],
+  ['camaron-jumbo', '500g', 12, 4], ['camaron-jumbo', '1kg', 5, 2],
+  ['langostinos', '1kg', 4, 2],
+  ['pulpo', '500g', 0, 2],
+  ['calamar-anillos', '500g', 10, 3],
+  ['kit-sushi', 'kit', 3, 2],
+  ['arroz-sushi', '1kg', 20, 5],
+  ['nori', '10', 25, 6],
+].map(([productId, presentationId, stock, minStock]) => ({
+  productId: productId as string, presentationId: presentationId as string, tracked: true, stock: stock as number, minStock: minStock as number,
+}))
+
 export function seedCatalog(): Catalog {
   return {
     categories: structuredClone(SEED_CATEGORIES),
@@ -89,12 +136,14 @@ export function seedCatalog(): Catalog {
     zones: structuredClone(SEED_ZONES),
     couriers: structuredClone(SEED_COURIERS),
     settings: {
-      open: true,
+      ...defaultSettings(),
       notice: 'Domicilio en frío el mismo día para pedidos antes de las 2 de la tarde',
-      hours: 'Lunes a sábado de 9 de la mañana a 6 de la tarde',
       minOrder: 30000,
-      whatsapp: '573000000000',
+      freeDeliveryFrom: 200000,
+      policies: 'Entregamos el mismo día los pedidos pagados antes de las 2 de la tarde. Todos los productos viajan congelados o refrigerados. Si algo llega en mal estado, escríbenos por WhatsApp el mismo día con una foto y te lo cambiamos o te devolvemos el dinero.',
     },
+    inventory: structuredClone(SEED_STOCK),
+    soldOut: [],
   }
 }
 
@@ -156,6 +205,9 @@ export function seedOrders(now = new Date(), startNum = 1001): Order[] {
         status,
         courierId: status === 'enviado' || status === 'entregado' ? pick(SEED_COURIERS).id : null,
         history: steps.map((s, i) => ({ status: s, at: new Date(created.getTime() + i * 25 * 60000).toISOString() })),
+        billing: null,
+        invoice: { status: 'no_aplica', number: null, at: null },
+        stockApplied: false,
       })
       num++
     }

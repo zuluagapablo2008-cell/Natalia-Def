@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom'
-import { BRAND } from '../../brand.ts'
 import { useCatalog } from '../../data/hooks.tsx'
 import { sellable } from '../../domain/pricing.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -13,16 +12,17 @@ export function Home() {
   // Siempre 8 para llenar dos filas: primero los destacados y después el resto.
   const shown = [...featured, ...live.filter(p => !p.featured)].slice(0, 8)
   const cats = catalog.categories.slice().sort((a, b) => a.position - b.position)
-  const hero = live.find(p => p.featured) ?? live[0]
+  const { settings } = catalog
+  const hero = live.find(p => p.id === settings.heroProductId) ?? live.find(p => p.featured) ?? live[0]
 
   return (
     <>
       <section className="hero">
         <div className="wrap hero-grid">
           <div className="hero-copy">
-            <span className="eyebrow">{BRAND.tagline}</span>
-            <h1 className="display hero-title">{BRAND.heroTitle}</h1>
-            <p className="hero-text">{BRAND.heroText}</p>
+            {settings.tagline && <span className="eyebrow">{settings.tagline}</span>}
+            <h1 className="display hero-title">{settings.heroTitle}</h1>
+            <p className="hero-text">{settings.heroText}</p>
             <div className="hero-cta">
               <Link to="/tienda" className="btn btn-accent btn-lg">Comprar ahora <Icon name="right" size={18} /></Link>
             </div>

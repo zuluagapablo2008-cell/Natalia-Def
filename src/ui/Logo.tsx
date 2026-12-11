@@ -1,15 +1,21 @@
-import { BRAND } from '../brand.ts'
+import { useCatalog } from '../data/hooks.tsx'
 
-/** Logo provisional: se reemplaza por el del manual de marca. */
+/**
+ * Logo de la tienda: un monograma con el nombre que la dueña pone en Ajustes.
+ * Cuando esté el manual de marca, se reemplaza el símbolo por el logo oficial.
+ */
 export function Logo({ light }: { light?: boolean }) {
+  const { settings } = useCatalog()
   return (
     <span className={`logo ${light ? 'logo-light' : ''}`}>
-      <svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="32" height="32" aria-hidden="true">
         <rect width="64" height="64" rx="16" fill={light ? '#FBF8F4' : 'var(--brand)'} />
-        <path d="M12 38c6-8 14-8 20 0s14 8 20 0" fill="none" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" />
-        <path d="M12 26c6-8 14-8 20 0s14 8 20 0" fill="none" stroke={light ? 'var(--brand)' : '#FBF8F4'} strokeWidth="6" strokeLinecap="round" />
+        <text x="32" y="40" textAnchor="middle" fontFamily="Fraunces, Georgia, serif" fontWeight="700" fontSize="21"
+          fill={light ? 'var(--brand)' : '#FBF8F4'} letterSpacing="-1">
+          G<tspan fill="var(--accent)">&amp;</tspan>O
+        </text>
       </svg>
-      <span className="logo-word">{BRAND.name}</span>
+      <span className="logo-word">{settings.storeName}</span>
     </span>
   )
 }

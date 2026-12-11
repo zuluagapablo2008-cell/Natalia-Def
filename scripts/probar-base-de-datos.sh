@@ -31,5 +31,5 @@ quiet -f supabase/schema.sql   # dos veces: debe poder volver a ejecutarse
 quiet -f supabase/datos-ejemplo.sql
 psql -f supabase/pruebas/pruebas.sql
 # Para regenerar tests/fixtures con salidas reales de la base de datos
-if [ -n "${FIXTURES:-}" ]; then chmod 777 tests/fixtures; psql < "$FIXTURES"; chmod 755 tests/fixtures; fi
+if [ -n "${FIXTURES:-}" ]; then chmod 777 tests/fixtures; chmod 666 tests/fixtures/*.json 2>/dev/null || true; psql < "$FIXTURES"; chmod 755 tests/fixtures; chmod 644 tests/fixtures/*.json; fi
 echo "Base de datos: todas las pruebas pasaron"

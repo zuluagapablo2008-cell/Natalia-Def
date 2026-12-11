@@ -1,7 +1,33 @@
-import type { Category, Courier, Order, OrderLine, Product, Settings, StatusEvent, Zone } from '../domain/types.ts'
+import type {
+  Billing, Category, Courier, InvoiceStatus, MovementKind, Order, OrderLine, Product, Settings, StatusEvent, StockItem, StockMovement, Zone,
+} from '../domain/types.ts'
 
 /** Filas tal como vienen de Supabase. Los nombres siguen supabase/schema.sql. */
-export interface SettingsRow { open: boolean; notice: string; hours: string; min_order: number; whatsapp: string; demo_payments: boolean }
+export interface SettingsRow {
+  open: boolean; notice: string; hours: string; min_order: number; whatsapp: string; demo_payments: boolean
+  store_name: string; tagline: string; hero_title: string; hero_text: string; hero_product_id: string | null
+  closed_message: string; city: string; address: string; email: string; instagram: string; facebook: string; tiktok: string
+  free_delivery_from: number; low_stock_default: number; sell_without_stock: boolean; policies: string; billing_enabled: boolean
+}
+
+/** Las columnas de ajustes que lee la app, en el orden de SettingsRow. */
+export const SETTINGS_COLUMNS = 'open, notice, hours, min_order, whatsapp, demo_payments, store_name, tagline, hero_title, hero_text, ' +
+  'hero_product_id, closed_message, city, address, email, instagram, facebook, tiktok, free_delivery_from, low_stock_default, ' +
+  'sell_without_stock, policies, billing_enabled'
+
+/** Qué columna guarda cada ajuste. demoPayments no está: lo cambia solo la configuración de Wompi. */
+const SETTINGS_MAP: Partial<Record<keyof Settings, keyof SettingsRow>> = {
+  open: 'open', notice: 'notice', hours: 'hours', minOrder: 'min_order', whatsapp: 'whatsapp',
+  storeName: 'store_name', tagline: 'tagline', heroTitle: 'hero_title', heroText: 'hero_text', heroProductId: 'hero_product_id',
+  closedMessage: 'closed_message', city: 'city', address: 'address', email: 'email', instagram: 'instagram',
+  facebook: 'facebook', tiktok: 'tiktok', freeDeliveryFrom: 'free_delivery_from', lowStockDefault: 'low_stock_default',
+  sellWithoutStock: 'sell_without_stock', policies: 'policies', billingEnabled: 'billing_enabled',
+}
+export interface InventoryRow { product_id: string; presentation_id: string; tracked: boolean; stock: number; min_stock: number }
+export interface MovementRow {
+  id: number; product_id: string; presentation_id: string; change: number; stock_after: number; kind: MovementKind
+  note: string; unit_cost: number | null; order_num: number | null; created_at: string
+}
 export interface CategoryRow { id: string; name: string; slug: string; position: number }
 export interface ProductRow {
   id: string; name: string; slug: string; category_id: string; description: string
@@ -19,21 +45,35 @@ export interface OrderRow {
   payment_method: Order['payment']['method']; payment_status: Order['payment']['status']
   payment_reference: string | null; paid_at: string | null
   status: Order['status']; courier_id: string | null; history: StatusEvent[]
+  billing: Billing | null; invoice_status: InvoiceStatus; invoice_number: string | null; invoice_at: string | null
+  stock_applied: boolean
 }
 
 export const rowToSettings = (r: SettingsRow): Settings => ({
   open: r.open, notice: r.notice, hours: r.hours, minOrder: r.min_order, whatsapp: r.whatsapp, demoPayments: r.demo_payments,
+  storeName: r.store_name, tagline: r.tagline, heroTitle: r.hero_title, heroText: r.hero_text, heroProductId: r.hero_product_id,
+  closedMessage: r.closed_message, city: r.city, address: r.address, email: r.email, instagram: r.instagram,
+  facebook: r.facebook, tiktok: r.tiktok, freeDeliveryFrom: r.free_delivery_from, lowStockDefault: r.low_stock_default,
+  sellWithoutStock: r.sell_without_stock, policies: r.policies, billingEnabled: r.billing_enabled,
 })
 
-export function settingsToRow(p: Partial<Settings>): Partial<SettingsRow> {
-  const r: Partial<SettingsRow> = {}
-  if (p.open !== undefined) r.open = p.open
-  if (p.notice !== undefined) r.notice = p.notice
-  if (p.hours !== undefined) r.hours = p.hours
-  if (p.minOrder !== undefined) r.min_order = p.minOrder
-  if (p.whatsapp !== undefined) r.whatsapp = p.whatsapp
+export function settingsToRow(p: Partial<Settings>): Record<string, unknown> {
+  const r: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(p)) {
+    const col = SETTINGS_MAP[k as keyof Settings]
+    if (col && v !== undefined) r[col] = v
+  }
   return r
 }
+
+export const rowToStock = (r: InventoryRow): StockItem => ({
+  productId: r.product_id, presentationId: r.presentation_id, tracked: r.tracked, stock: r.stock, minStock: r.min_stock,
+})
+
+export const rowToMovement = (r: MovementRow): StockMovement => ({
+  id: String(r.id), productId: r.product_id, presentationId: r.presentation_id, change: r.change, stockAfter: r.stock_after,
+  kind: r.kind, note: r.note, unitCost: r.unit_cost, orderNum: r.order_num, createdAt: r.created_at,
+})
 
 export const rowToCategory = (r: CategoryRow): Category => ({ ...r })
 
@@ -64,6 +104,9 @@ export const rowToOrder = (r: OrderRow): Order => ({
   lines: r.lines ?? [], subtotal: r.subtotal, delivery: r.delivery, total: r.total,
   payment: { method: r.payment_method, status: r.payment_status, reference: r.payment_reference ?? '', paidAt: r.paid_at ?? undefined },
   status: r.status, courierId: r.courier_id, history: r.history ?? [],
+  billing: r.billing ?? null,
+  invoice: { status: r.invoice_status ?? 'no_aplica', number: r.invoice_number ?? null, at: r.invoice_at ?? null },
+  stockApplied: r.stock_applied,
 })
 
 /** Lo que devuelven place_order, get_order y demo_settle_payment ya viene con la forma de Order. */
@@ -72,4 +115,6 @@ export const jsonToOrder = (j: Order): Order => ({
   num: Number(j.num),
   payment: { ...j.payment, reference: j.payment.reference ?? '', paidAt: j.payment.paidAt ?? undefined },
   history: j.history ?? [],
+  billing: j.billing ?? null,
+  invoice: j.invoice ?? { status: 'no_aplica', number: null, at: null },
 })

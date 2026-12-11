@@ -1,4 +1,5 @@
-import type { Catalog, OrderDraft, OrderLine, Product } from './types.ts'
+import { stockKey } from './inventory.ts'
+import type { Billing, Catalog, OrderDraft, OrderLine, Product, Settings, Zone } from './types.ts'
 
 export interface CartItem {
   productId: string
@@ -19,14 +20,15 @@ export function sellable(p: Product, catalog: Pick<Catalog, 'categories'>) {
  * Convierte el carrito en líneas con precio. Lo que ya no existe o se apagó queda en `missing`
  * para avisarle al cliente en vez de cobrarle algo que no hay.
  */
-export function priceLines(items: CartItem[], catalog: Pick<Catalog, 'products' | 'categories'>) {
+export function priceLines(items: CartItem[], catalog: Pick<Catalog, 'products' | 'categories'> & Partial<Pick<Catalog, 'soldOut'>>) {
+  const soldOut = new Set(catalog.soldOut ?? [])
   const lines: OrderLine[] = []
   const missing: CartItem[] = []
   for (const it of items) {
     const product = catalog.products.find(p => p.id === it.productId)
     const pres = product?.presentations.find(x => x.id === it.presentationId)
     const qty = Math.floor(it.qty)
-    if (!product || !pres || !sellable(product, catalog) || qty < 1) {
+    if (!product || !pres || !sellable(product, catalog) || qty < 1 || soldOut.has(stockKey(product.id, pres.id))) {
       missing.push(it)
       continue
     }
@@ -45,6 +47,29 @@ export function priceLines(items: CartItem[], catalog: Pick<Catalog, 'products' 
 
 export const subtotalOf = (lines: Pick<OrderLine, 'qty' | 'unit'>[]) => lines.reduce((s, l) => s + l.qty * l.unit, 0)
 
+/** Domicilio de la zona, o gratis si el pedido llega al valor de los ajustes. */
+export function deliveryFee(settings: Pick<Settings, 'freeDeliveryFrom'>, subtotal: number, zone: Pick<Zone, 'fee'>) {
+  return settings.freeDeliveryFrom > 0 && subtotal >= settings.freeDeliveryFrom ? 0 : zone.fee
+}
+
+export const DOC_TYPES: { id: Billing['docType']; label: string }[] = [
+  { id: 'CC', label: 'Cédula de ciudadanía' },
+  { id: 'NIT', label: 'NIT' },
+  { id: 'CE', label: 'Cédula de extranjería' },
+  { id: 'PP', label: 'Pasaporte' },
+]
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+/** Revisa los datos de factura. Devuelve el mensaje del primer problema, o null si están bien. */
+export function billingProblem(b: Billing): string | null {
+  if (!DOC_TYPES.some(d => d.id === b.docType)) return 'Elige el tipo de documento para la factura.'
+  if (b.docNumber.replace(/[^0-9A-Za-z-]/g, '').length < 5) return 'Escribe el número de documento para la factura.'
+  if (!b.name.trim()) return 'Escribe el nombre o la razón social para la factura.'
+  if (!EMAIL.test(b.email.trim())) return 'Escribe el correo donde te llega la factura.'
+  return null
+}
+
 export class DraftError extends Error {}
 
 /** Revisa el pedido y calcula los valores con los precios actuales de la tienda. */
@@ -60,7 +85,24 @@ export function quoteDraft(draft: OrderDraft, catalog: Catalog) {
   const { lines, missing } = priceLines(draft.items, catalog)
   if (missing.length) throw new DraftError('Algún producto de tu carrito ya no está disponible. Revisa el carrito.')
   if (!lines.length) throw new DraftError('Tu carrito está vacío.')
+  if (!catalog.settings.sellWithoutStock) {
+    for (const l of lines) {
+      const item = catalog.inventory.find(i => i.productId === l.productId && i.presentationId === l.presentationId)
+      if (item?.tracked && item.stock < l.qty) {
+        throw new DraftError(item.stock <= 0
+          ? `${l.name} ${l.presentation} se agotó. Quítalo del carrito para continuar.`
+          : `Solo quedan ${item.stock} de ${l.name} ${l.presentation}. Baja la cantidad en el carrito.`)
+      }
+    }
+  }
   const subtotal = subtotalOf(lines)
   if (subtotal < catalog.settings.minOrder) throw new DraftError('Tu pedido no alcanza el valor mínimo.')
-  return { zone, lines, subtotal, delivery: zone.fee, total: subtotal + zone.fee }
+  let billing: Billing | null = null
+  if (catalog.settings.billingEnabled && draft.billing) {
+    const problem = billingProblem(draft.billing)
+    if (problem) throw new DraftError(problem)
+    billing = { ...draft.billing, docNumber: draft.billing.docNumber.replace(/[^0-9A-Za-z-]/g, ''), name: draft.billing.name.trim(), email: draft.billing.email.trim() }
+  }
+  const delivery = deliveryFee(catalog.settings, subtotal, zone)
+  return { zone, lines, subtotal, delivery, total: subtotal + delivery, billing }
 }

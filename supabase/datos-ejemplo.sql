@@ -1,7 +1,8 @@
 -- Datos de ejemplo para arrancar. Generado por scripts/datos-ejemplo.ts, no editar a mano.
 -- Se puede ejecutar varias veces: actualiza lo que ya existe.
 
-update public.settings set notice = 'Domicilio en frío el mismo día para pedidos antes de las 2 de la tarde', hours = 'Lunes a sábado de 9 de la mañana a 6 de la tarde', min_order = 30000 where id = 1;
+update public.settings set notice = 'Domicilio en frío el mismo día para pedidos antes de las 2 de la tarde', hours = 'Lunes a sábado de 9 de la mañana a 6 de la tarde', min_order = 30000,
+  free_delivery_from = 200000, policies = 'Entregamos el mismo día los pedidos pagados antes de las 2 de la tarde. Todos los productos viajan congelados o refrigerados. Si algo llega en mal estado, escríbenos por WhatsApp el mismo día con una foto y te lo cambiamos o te devolvemos el dinero.' where id = 1;
 
 insert into public.categories (id, name, slug, position) values ('pescados', 'Pescados', 'pescados', 1)
   on conflict (id) do update set name = excluded.name, slug = excluded.slug, position = excluded.position;
@@ -116,6 +117,50 @@ insert into public.zones (id, name, fee) values ('belen', 'Belén', 9000)
   on conflict (id) do update set name = excluded.name, fee = excluded.fee;
 insert into public.zones (id, name, fee) values ('centro', 'Centro y alrededores', 9000)
   on conflict (id) do update set name = excluded.name, fee = excluded.fee;
+
+-- Existencias de ejemplo. Solo se crean si no existen, para no pisar un conteo real.
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('salmon-filete', '500g', true, 14, 4)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('salmon-filete', '1kg', true, 9, 3)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('atun-lomo', '500g', true, 6, 3)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('atun-lomo', '1kg', true, 2, 3)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('tilapia-filete', '1kg', true, 18, 5)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('salmon-ahumado', '200g', true, 11, 4)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('camaron-jumbo', '500g', true, 12, 4)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('camaron-jumbo', '1kg', true, 5, 2)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('langostinos', '1kg', true, 4, 2)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('pulpo', '500g', true, 0, 2)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('calamar-anillos', '500g', true, 10, 3)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('kit-sushi', 'kit', true, 3, 2)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('arroz-sushi', '1kg', true, 20, 5)
+  on conflict (product_id, presentation_id) do nothing;
+insert into public.inventory (product_id, presentation_id, tracked, stock, min_stock)
+  values ('nori', '10', true, 25, 6)
+  on conflict (product_id, presentation_id) do nothing;
 
 insert into public.couriers (id, name, phone) values ('c1', 'Andrés', '573000000001')
   on conflict (id) do update set name = excluded.name, phone = excluded.phone;

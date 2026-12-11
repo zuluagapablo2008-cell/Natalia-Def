@@ -86,6 +86,104 @@ begin
   raise notice 'ok: rechaza zona, dirección, celular, carrito vacío, mínimo, presentación y cantidad inválidos';
 end $$;
 
+-- Inventario visto por el cliente
+reset role;
+do $$
+declare n int;
+begin
+  -- El pago aprobado del primer bloque descontó 2 de salmón 1 kg: de 9 quedan 7
+  select stock into n from public.inventory where product_id = 'salmon-filete' and presentation_id = '1kg';
+  if n <> 7 then raise exception 'FALLA: salmón 1 kg quedó en % y no en 7', n; end if;
+  select count(*) into n from public.inventory_movements where kind = 'venta' and product_id = 'salmon-filete' and change = -2;
+  if n <> 1 then raise exception 'FALLA: no se anotó la venta'; end if;
+  if not (select stock_applied from public.orders where payment_status = 'aprobado' limit 1) then
+    raise exception 'FALLA: el pedido no quedó marcado como descontado';
+  end if;
+  raise notice 'ok: al aprobarse el pago se descuenta el inventario y se anota la venta';
+end $$;
+
+set role anon;
+do $$
+declare o jsonb; msg text; n int;
+  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":""}';
+begin
+  if public._visibles('inventory') > 0 then raise exception 'FALLA: el cliente ve el inventario'; end if;
+  if public._visibles('inventory_movements') > 0 then raise exception 'FALLA: el cliente ve los movimientos'; end if;
+  select count(*) into n from public.availability() where product_id = 'pulpo' and not available;
+  if n <> 1 then raise exception 'FALLA: el pulpo agotado no sale como agotado'; end if;
+  select count(*) into n from public.availability() where product_id = 'salmon-filete' and available;
+  if n <> 2 then raise exception 'FALLA: el salmón debería estar disponible'; end if;
+
+  begin
+    perform public.place_order(base || '{"items":[{"productId":"pulpo","presentationId":"500g","qty":1},{"productId":"salmon-filete","presentationId":"1kg","qty":1}]}', 'pse');
+    raise exception 'FALLA: vendió un producto agotado';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+    if position('se agotó' in msg) = 0 then raise exception 'FALLA: agotado dio "%"', msg; end if;
+  end;
+  begin
+    perform public.place_order(base || '{"items":[{"productId":"atun-lomo","presentationId":"1kg","qty":3}]}', 'pse');
+    raise exception 'FALLA: vendió más de lo que hay';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+    if position('Solo quedan 2' in msg) = 0 then raise exception 'FALLA: existencias dio "%"', msg; end if;
+  end;
+
+  -- Domicilio gratis desde 200.000: dos kits de sushi son 230.000
+  o := public.place_order(base || '{"items":[{"productId":"kit-sushi","presentationId":"kit","qty":2}]}', 'nequi');
+  if (o ->> 'delivery')::int <> 0 or (o ->> 'total')::int <> 230000 then raise exception 'FALLA: domicilio gratis no aplicó: %', o; end if;
+  -- Con la factura apagada en ajustes, los datos de factura se ignoran
+  o := public.place_order(base || '{"items":[{"productId":"tilapia-filete","presentationId":"1kg","qty":1}],
+         "billing":{"docType":"CC","docNumber":"1234567","name":"Ana","email":"ana@correo.co"}}', 'pse');
+  if (o ->> 'delivery')::int <> 8000 then raise exception 'FALLA: domicilio normal %', o ->> 'delivery'; end if;
+  if o -> 'billing' <> 'null'::jsonb or o #>> '{invoice,status}' <> 'no_aplica' then raise exception 'FALLA: guardó factura sin estar activa'; end if;
+  raise notice 'ok: no vende agotados ni más de lo que hay, aplica domicilio gratis y respeta la factura apagada';
+end $$;
+
+reset role;
+do $$
+declare n int;
+begin
+  select stock into n from public.inventory where product_id = 'kit-sushi';
+  if n <> 3 then raise exception 'FALLA: un pedido sin pagar descontó inventario'; end if;
+  raise notice 'ok: un pedido sin pagar no descuenta inventario';
+end $$;
+update public.settings set billing_enabled = true where id = 1;
+
+set role anon;
+do $$
+declare o jsonb; msg text;
+  base jsonb := '{"customer":{"name":"Ana","phone":"3001234567","email":""},"zoneId":"poblado","address":"Calle 1","notes":"",
+                  "items":[{"productId":"tilapia-filete","presentationId":"1kg","qty":1}]}';
+begin
+  o := public.place_order(base || '{"billing":{"docType":"NIT","docNumber":"900.123.456-7","name":"Restaurante SAS","email":"compras@rest.co"}}', 'pse');
+  if o #>> '{invoice,status}' <> 'pendiente' then raise exception 'FALLA: la factura no quedó pendiente'; end if;
+  if o #>> '{billing,docNumber}' <> '900123456-7' then raise exception 'FALLA: documento %', o #>> '{billing,docNumber}'; end if;
+  begin
+    perform public.place_order(base || '{"billing":{"docType":"CC","docNumber":"123","name":"Ana","email":"ana@correo.co"}}', 'pse');
+    raise exception 'FALLA: aceptó un documento inválido';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+    if position('número de documento' in msg) = 0 then raise exception 'FALLA: factura dio "%"', msg; end if;
+  end;
+  begin
+    perform public.place_order(base || '{"billing":{"docType":"CC","docNumber":"1234567","name":"Ana","email":"sin-arroba"}}', 'pse');
+    raise exception 'FALLA: aceptó un correo de factura inválido';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+  end;
+  begin
+    perform public.inventory_record('pulpo', '500g', 'entrada', 99, '', null);
+    raise exception 'FALLA: el cliente cambió el inventario';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: con la factura activa guarda los datos, valida el documento y el correo, y el cliente no toca el inventario';
+end $$;
+
 -- Intentos indebidos del cliente
 do $$
 begin
@@ -171,6 +269,69 @@ begin
   end;
   insert into storage.objects (bucket_id, name) values ('productos', 'x/y.jpg');
   raise notice 'ok: la dueña ve pedidos y costos, cambia estados y catálogo, pero no el pago';
+end $$;
+
+-- Inventario manejado por la dueña
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$
+declare n int; oid uuid; msg text;
+begin
+  -- Entrada y ajuste por conteo
+  n := public.inventory_record('pulpo', '500g', 'entrada', 5, 'Compra a proveedor', 39000);
+  if n <> 5 then raise exception 'FALLA: entrada dejó %', n; end if;
+  n := public.inventory_record('pulpo', '500g', 'ajuste', 3, 'Conteo del viernes');
+  if n <> 3 then raise exception 'FALLA: ajuste dejó %', n; end if;
+  select count(*) into n from public.inventory_movements where product_id = 'pulpo';
+  if n <> 2 then raise exception 'FALLA: % movimientos del pulpo', n; end if;
+  -- Empezar a controlar algo que no se controlaba
+  perform public.inventory_config('soya', '250ml', true, 4);
+  select min_stock into n from public.inventory where product_id = 'soya';
+  if n <> 4 then raise exception 'FALLA: no quedó el mínimo'; end if;
+  begin
+    perform public.inventory_config('soya', 'no-existe', true, 1);
+    raise exception 'FALLA: aceptó una presentación que no existe';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+  end;
+  begin
+    update public.inventory set stock = 999 where product_id = 'soya';
+    raise exception 'FALLA: la dueña cambió existencias sin dejar registro';
+  exception when insufficient_privilege then null;
+  end;
+
+  -- Cancelar un pedido pagado devuelve lo que se había descontado
+  select id into oid from public.orders where payment_status = 'aprobado' and stock_applied limit 1;
+  update public.orders set status = 'cancelado' where id = oid;
+  reset role;
+  select stock into n from public.inventory where product_id = 'salmon-filete' and presentation_id = '1kg';
+  if n <> 9 then raise exception 'FALLA: al cancelar quedó en % y no en 9', n; end if;
+  select count(*) into n from public.inventory_movements where kind = 'devolucion';
+  if n <> 1 then raise exception 'FALLA: no se anotó la devolución'; end if;
+  set role authenticated;
+
+  -- Factura: la dueña la marca como emitida, pero no cambia los datos que dio el cliente
+  update public.orders set invoice_status = 'emitida', invoice_number = 'FE-0001', invoice_at = now()
+    where invoice_status = 'pendiente';
+  if not found then raise exception 'FALLA: no pudo marcar la factura'; end if;
+  begin
+    update public.orders set billing = '{}'::jsonb where invoice_status = 'emitida';
+    raise exception 'FALLA: la dueña cambió los datos de factura del cliente';
+  exception when insufficient_privilege then null;
+  end;
+  raise notice 'ok: la dueña registra entradas y conteos, controla presentaciones nuevas, cancelar devuelve el inventario y marca facturas emitidas';
+end $$;
+
+-- Alguien registrado que no es la dueña no toca el inventario
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$
+begin
+  perform public.inventory_record('pulpo', '500g', 'entrada', 1, '', null);
+  raise exception 'FALLA: un usuario cualquiera cambió el inventario';
+exception when insufficient_privilege then
+  raise notice 'ok: un usuario que no es la dueña no cambia el inventario';
 end $$;
 
 -- Un producto apagado ya no se puede comprar
