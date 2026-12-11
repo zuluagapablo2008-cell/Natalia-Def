@@ -594,6 +594,8 @@ create table if not exists private.notify_config (
 );
 insert into private.notify_config (id) values (1) on conflict (id) do nothing;
 revoke all on private.notify_config from public, anon, authenticated;
+-- Sin reglas de acceso: nadie la lee desde la tienda. Solo la usa la función de abajo, que es de la base de datos.
+alter table private.notify_config enable row level security;
 
 create or replace function public._orders_notify() returns trigger
 language plpgsql security definer set search_path = '' as $$
