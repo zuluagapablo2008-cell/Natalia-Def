@@ -1,11 +1,11 @@
 import { applyOrderStock, soldOutKeys } from '../domain/inventory.ts'
-import { advance, cancel, canCancel, courierStep } from '../domain/orders.ts'
+import { advance, cancel, canCancel, deliveryStep, isConfirmed, toCollect } from '../domain/orders.ts'
 import { DraftError, quoteDraft } from '../domain/pricing.ts'
 import { seedCatalog, seedOrders } from '../domain/seed.ts'
 import { shortCode, uid } from '../domain/util.ts'
 import type {
-  Catalog, Category, Courier, CourierAction, CourierSession, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings,
-  StockMovement, Zone,
+  CashMethod, Catalog, Category, ChatMessage, Courier, DeliveryAction, DeliveryView, InvoiceStatus, Order, OrderDraft, PaymentMethod,
+  Product, Settings, StockMovement, Zone,
 } from '../domain/types.ts'
 import { StoreError, type ShopStore, type Snapshot } from './store.ts'
 
@@ -139,6 +139,18 @@ export class LocalStore implements ShopStore {
           billing: q.billing,
           invoice: { status: q.billing ? 'pendiente' : 'no_aplica', number: null, at: null },
           stockApplied: false,
+          deliveryToken: newToken(),
+          ownerUnread: 0,
+          customerUnread: 0,
+          messages: [],
+        }
+        if (method === 'contraentrega') {
+          if (!d.catalog.settings.codEnabled) throw new StoreError('El pago contra entrega no está disponible. Paga en línea.')
+          // Contra entrega: le llega a la tienda de una vez y aparta el inventario.
+          const o = order as Order
+          this.addMoves(d, applyOrderStock(d.catalog.inventory, o, -1))
+          o.stockApplied = true
+          o.history = [{ status: 'recibido', at: o.createdAt }]
         }
         d.orders.push(order)
       })
@@ -156,7 +168,7 @@ export class LocalStore implements ShopStore {
       const i = d.orders.findIndex(o => o.code === code)
       if (i < 0) throw new StoreError('No encontramos ese pedido.')
       const o = d.orders[i]
-      if (o.payment.status === 'aprobado') { out = o; return }
+      if (o.payment.status === 'aprobado' || o.payment.method === 'contraentrega') { out = o; return }
       const at = new Date().toISOString()
       if (approved) {
         // Igual que en la base de datos: el inventario se descuenta cuando se aprueba el pago.
@@ -230,36 +242,89 @@ export class LocalStore implements ShopStore {
   async deleteZone(id: string) { this.write(d => { d.catalog.zones = d.catalog.zones.filter(z => z.id !== id) }) }
   async saveCourier(c: Courier) { this.write(d => this.upsert(d.catalog.couriers, { ...c, token: c.token ?? newToken() })) }
 
-  async renewCourierLink(id: string) {
-    this.write(d => { const c = d.catalog.couriers.find(x => x.id === id); if (c) c.token = newToken() })
+  // ------------------------------------------------------------------- chat
+
+  private customerView(o: Order): Order {
+    return { ...o, lines: o.lines.map(l => ({ ...l, unitCost: 0 })), deliveryToken: undefined }
   }
 
-  async courierSession(token: string): Promise<CourierSession> {
+  async sendMessage(code: string, body: string) {
     await tick()
-    const d = this.doc()
-    const c = d.catalog.couriers.find(x => x.token === token)
-    if (!c) throw new StoreError('Este enlace ya no sirve. Pídele uno nuevo a la tienda.')
-    const since = Date.now() - 18 * 3600_000
-    const orders = d.orders.filter(o => o.courierId === c.id && o.payment.status === 'aprobado' &&
-      (o.status !== 'entregado' && o.status !== 'cancelado' || (o.status === 'entregado' && new Date(o.history.at(-1)?.at ?? o.createdAt).getTime() > since)))
-    const s = d.catalog.settings
-    return { courier: { id: c.id, name: c.name }, store: { name: s.storeName, whatsapp: s.whatsapp, city: s.city },
-      orders: orders.map(o => ({ ...o, lines: o.lines.map(l => ({ ...l, unitCost: 0 })), courierId: null })) }
-  }
-
-  async courierUpdate(token: string, orderId: string, action: CourierAction) {
-    await tick()
+    const text = body.trim()
+    if (!text) throw new StoreError('Escribe un mensaje.')
     let out: Order | null = null
     this.write(d => {
-      const c = d.catalog.couriers.find(x => x.token === token)
-      if (!c) throw new StoreError('Este enlace ya no sirve. Pídele uno nuevo a la tienda.')
-      const i = d.orders.findIndex(o => o.id === orderId && o.courierId === c.id && o.payment.status === 'aprobado')
-      if (i < 0) throw new StoreError('Este pedido ya no está asignado a ti.')
-      const next = courierStep(d.orders[i], action, new Date().toISOString(), c.name)
-      if (typeof next === 'string') throw new StoreError(next)
-      out = d.orders[i] = next
+      const o = d.orders.find(x => x.code === code.trim().toUpperCase())
+      if (!o) throw new StoreError('No encontramos ese pedido.')
+      o.messages = [...(o.messages ?? []), { id: uid(), sender: 'cliente', body: text.slice(0, 1000), at: new Date().toISOString() }]
+      o.ownerUnread = (o.ownerUnread ?? 0) + 1
+      out = o
     })
-    return out!
+    return this.customerView(out!)
+  }
+
+  async markSeen(code: string) {
+    const o = this.findOrder(code)
+    if (o?.customerUnread) this.write(d => { const x = d.orders.find(y => y.id === o.id); if (x) x.customerUnread = 0 })
+  }
+
+  async loadMessages(orderId: string): Promise<ChatMessage[]> {
+    return this.doc().orders.find(o => o.id === orderId)?.messages ?? []
+  }
+
+  async ownerSendMessage(orderId: string, body: string) {
+    const text = body.trim()
+    if (!text) throw new StoreError('Escribe un mensaje.')
+    this.write(d => {
+      const o = d.orders.find(x => x.id === orderId)
+      if (!o) return
+      o.messages = [...(o.messages ?? []), { id: uid(), sender: 'tienda', body: text.slice(0, 1000), at: new Date().toISOString() }]
+      o.customerUnread = (o.customerUnread ?? 0) + 1
+      o.ownerUnread = 0
+    })
+  }
+
+  async markOwnerSeen(orderId: string) {
+    const o = this.snap.orders.find(x => x.id === orderId)
+    if (o?.ownerUnread) this.write(d => { const x = d.orders.find(y => y.id === orderId); if (x) x.ownerUnread = 0 })
+  }
+
+  // ------------------------------------------------------- entrega por pedido
+
+  async renewDeliveryLink(orderId: string) {
+    this.write(d => { const o = d.orders.find(x => x.id === orderId); if (o) o.deliveryToken = newToken() })
+  }
+
+  private deliveryOf(d: Doc, token: string): Order {
+    const o = d.orders.find(x => x.deliveryToken === token)
+    if (!o) throw new StoreError('Este enlace no es válido. Pídele uno nuevo a la tienda.')
+    if (!isConfirmed(o)) throw new StoreError('Este pedido todavía no está confirmado.')
+    return o
+  }
+
+  private toView(d: Doc, o: Order): DeliveryView {
+    const s = d.catalog.settings
+    return { ...this.customerView(o), collect: toCollect(o), store: { name: s.storeName, whatsapp: s.whatsapp, city: s.city } }
+  }
+
+  async deliveryView(token: string) {
+    await tick()
+    const d = this.doc()
+    return this.toView(d, this.deliveryOf(d, token))
+  }
+
+  async deliveryUpdate(token: string, action: DeliveryAction, cash?: CashMethod) {
+    await tick()
+    let view: DeliveryView | null = null
+    this.write(d => {
+      const o = this.deliveryOf(d, token)
+      const next = deliveryStep(o, action, cash)
+      if (typeof next === 'string') throw new StoreError(next)
+      const i = d.orders.findIndex(x => x.id === o.id)
+      d.orders[i] = next
+      view = this.toView(d, next)
+    })
+    return view!
   }
   async deleteCourier(id: string) {
     this.write(d => { d.catalog.couriers = d.catalog.couriers.filter(c => c.id !== id) })

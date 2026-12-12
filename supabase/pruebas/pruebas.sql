@@ -334,75 +334,163 @@ exception when insufficient_privilege then
   raise notice 'ok: un usuario que no es la dueña no cambia el inventario';
 end $$;
 
--- Domiciliarios con su enlace privado
+-- Entrega con enlace por pedido, contra entrega, chat y Wompi
 reset role;
 update private.notify_config set url = 'https://tienda.prueba/api/correo' where id = 1;
 do $$
-declare tok text; tok2 text; oid uuid; o jsonb; ses jsonb; msg text; n int;
+declare tok text; oid uuid; o jsonb; v jsonb; msg text; n int; sec text; v_code text; cod jsonb; st int;
 begin
-  select access_token into tok from public.couriers where id = 'c1';
-  select access_token into tok2 from public.couriers where id = 'c2';
-  if char_length(tok) < 32 then raise exception 'FALLA: el enlace del domiciliario es muy corto'; end if;
-  -- Un pedido pagado nuevo, asignado a c1
-  set local role anon;
-  o := public.place_order('{"customer":{"name":"Cliente Domicilio","phone":"3001234567","email":"cliente@correo.co"},"zoneId":"poblado",
-        "address":"Calle 5 # 6 - 7","notes":"Portería","items":[{"productId":"nori","presentationId":"10","qty":3}]}', 'pse');
-  o := public.demo_settle_payment(o ->> 'code', true);
-  reset role;
-  oid := (o ->> 'id')::uuid;
-  select count(*) into n from net.enviados where body ->> 'kind' = 'pago' and body #>> '{order,code}' = o ->> 'code';
-  if n <> 1 then raise exception 'FALLA: al pagar no se avisó para el correo'; end if;
-  select count(*) into n from net.enviados where headers ->> 'x-notify-secret' = (select secret from private.notify_config);
-  if n < 1 then raise exception 'FALLA: el aviso no lleva el secreto'; end if;
-  update public.orders set courier_id = 'c1' where id = oid;
+  select secret into sec from private.notify_config;
 
+  -- Pedido pagado por Wompi: no se ve con el enlace hasta que esté pagado
   set local role anon;
-  ses := public.courier_session(tok);
-  if ses #>> '{courier,name}' <> 'Andrés' then raise exception 'FALLA: sesión %', ses -> 'courier'; end if;
-  if not exists (select 1 from jsonb_array_elements(ses -> 'orders') e where e ->> 'id' = oid::text) then raise exception 'FALLA: el domiciliario no ve su pedido'; end if;
-  if exists (select 1 from jsonb_array_elements(ses -> 'orders') e where (e #>> '{lines,0,unitCost}')::int <> 0) then raise exception 'FALLA: el domiciliario ve costos'; end if;
-  ses := public.courier_session(tok2);
-  if exists (select 1 from jsonb_array_elements(ses -> 'orders') e where e ->> 'id' = oid::text) then raise exception 'FALLA: otro domiciliario ve el pedido'; end if;
+  o := public.place_order('{"customer":{"name":"Cliente Wompi","phone":"3001234567","email":"cliente@correo.co"},"zoneId":"poblado",
+        "address":"Calle 5 # 6 - 7","notes":"Portería","items":[{"productId":"nori","presentationId":"10","qty":3}]}', 'wompi');
+  v_code := o ->> 'code';
+  reset role;
+  select delivery_token, id into tok, oid from public.orders where code = o ->> 'code';
+  if char_length(tok) < 32 then raise exception 'FALLA: el enlace de entrega es muy corto'; end if;
+  set local role anon;
   begin
-    perform public.courier_session('enlace-falso-que-no-existe-0000000000');
-    raise exception 'FALLA: entró con un enlace falso';
+    perform public.delivery_view(tok);
+    raise exception 'FALLA: se ve un pedido sin pagar';
   exception when invalid_authorization_specification then null;
   end;
+  if (public.get_order(v_code) ? 'deliveryToken') or position(tok in public.get_order(v_code)::text) > 0 then
+    raise exception 'FALLA: el cliente recibe el enlace del domiciliario';
+  end if;
+
+  -- Wompi: sin el secreto no se confirma, con valor distinto tampoco, con todo bien sí
   begin
-    perform public.courier_update(tok2, oid, 'salio');
-    raise exception 'FALLA: otro domiciliario movió el pedido';
+    perform public.payment_update('secreto-falso', o ->> 'code' || '-x', 'APPROVED', 'tx1', 1);
+    raise exception 'FALLA: confirmó un pago sin el secreto';
+  exception when insufficient_privilege then null;
+  end;
+  if (public.payment_info(sec, v_code) ->> 'amountInCents')::bigint <> (o ->> 'total')::bigint * 100 then raise exception 'FALLA: payment_info'; end if;
+  begin
+    perform public.payment_update(sec, o #>> '{payment,reference}', 'APPROVED', 'tx1', 100);
+    raise exception 'FALLA: aceptó un pago por otro valor';
   exception when others then
     get stacked diagnostics msg = message_text;
     if msg like 'FALLA%' then raise; end if;
   end;
+  v := public.payment_update(sec, o #>> '{payment,reference}', 'APPROVED', 'tx1', (o ->> 'total')::bigint * 100);
+  if v ->> 'status' <> 'aprobado' or not (v ->> 'changed')::boolean then raise exception 'FALLA: Wompi no confirmó: %', v; end if;
+  v := public.payment_update(sec, o #>> '{payment,reference}', 'DECLINED', 'tx2', 0);
+  if v ->> 'status' <> 'aprobado' then raise exception 'FALLA: un aviso viejo cambió un pago aprobado'; end if;
+  reset role;
+  select count(*) into n from net.enviados where body ->> 'kind' = 'pago' and body #>> '{order,code}' = v_code;
+  if n <> 1 then raise exception 'FALLA: el pago de Wompi no avisó para el correo'; end if;
+
+  -- El enlace de entrega: ver, salir, entregar
+  set local role anon;
+  v := public.delivery_view(tok);
+  if (v ->> 'collect')::int <> 0 then raise exception 'FALLA: pide cobrar un pedido ya pagado'; end if;
+  if v ->> 'address' <> 'Calle 5 # 6 - 7' or (v #>> '{lines,0,unitCost}')::int <> 0 then raise exception 'FALLA: vista de entrega %', v; end if;
   begin
-    perform public.courier_update(tok, oid, 'entregado');
+    perform public.delivery_view('enlace-falso-que-no-existe-0000000000');
+    raise exception 'FALLA: abrió un enlace falso';
+  exception when invalid_authorization_specification then null;
+  end;
+  begin
+    perform public.delivery_update(tok, 'entregado');
     raise exception 'FALLA: entregó sin haber salido';
   exception when others then
     get stacked diagnostics msg = message_text;
     if msg like 'FALLA%' then raise; end if;
   end;
-  o := public.courier_update(tok, oid, 'salio');
-  if o ->> 'status' <> 'enviado' then raise exception 'FALLA: no quedó enviado'; end if;
-  o := public.courier_update(tok, oid, 'entregado');
-  if o ->> 'status' <> 'entregado' then raise exception 'FALLA: no quedó entregado'; end if;
-  if (o -> 'history' -> -1 ->> 'by') <> 'Andrés' then raise exception 'FALLA: el historial no dice quién entregó'; end if;
+  v := public.delivery_update(tok, 'salio');
+  if v ->> 'status' <> 'enviado' then raise exception 'FALLA: no quedó enviado'; end if;
+  v := public.delivery_update(tok, 'entregado');
+  if v ->> 'status' <> 'entregado' or (v -> 'history' -> -1 ->> 'by') <> 'Domiciliario' then raise exception 'FALLA: entrega %', v -> 'history'; end if;
   reset role;
-  select count(*) into n from net.enviados where body ->> 'kind' = 'entrega' and body #>> '{order,id}' = oid::text;
+  select count(*) into n from net.enviados where body ->> 'kind' = 'entrega' and body #>> '{order,code}' = v_code;
   if n <> 1 then raise exception 'FALLA: al entregar no se avisó para el correo'; end if;
-  select count(*) into n from net.enviados where body #>> '{order,id}' = oid::text;
-  if n <> 2 then raise exception 'FALLA: % avisos en vez de 2: salir no debe mandar correo', n; end if;
 
-  -- El cliente no puede leer la configuración de correos
+  -- Contra entrega: entra de una vez, aparta inventario, el domiciliario cobra
+  select stock into st from public.inventory where product_id = 'arroz-sushi';
   set local role anon;
+  cod := public.place_order('{"customer":{"name":"Cliente Efectivo","phone":"3001234567","email":"efectivo@correo.co"},"zoneId":"envigado",
+        "address":"Cra 1 # 2 - 3","notes":"","items":[{"productId":"arroz-sushi","presentationId":"1kg","qty":2}]}', 'contraentrega');
+  if cod #>> '{payment,status}' <> 'pendiente' or jsonb_array_length(cod -> 'history') <> 1 then raise exception 'FALLA: contra entrega %', cod; end if;
   begin
-    perform 1 from private.notify_config;
-    raise exception 'FALLA: el cliente leyó el secreto de los correos';
+    perform public.demo_settle_payment(cod ->> 'code', true);
+  exception when others then null;
+  end;
+  if public.get_order(cod ->> 'code') #>> '{payment,status}' <> 'pendiente' then raise exception 'FALLA: el pago de prueba aprobó un contra entrega'; end if;
+  reset role;
+  select stock into n from public.inventory where product_id = 'arroz-sushi';
+  if n <> st - 2 then raise exception 'FALLA: contra entrega no apartó inventario: % y no %', n, st - 2; end if;
+  select count(*) into n from net.enviados where body ->> 'kind' = 'pedido' and body #>> '{order,code}' = cod ->> 'code';
+  if n <> 1 then raise exception 'FALLA: el pedido contra entrega no avisó para el correo'; end if;
+  select delivery_token into tok from public.orders where code = cod ->> 'code';
+  set local role anon;
+  v := public.delivery_view(tok);
+  if (v ->> 'collect')::int <> (cod ->> 'total')::int then raise exception 'FALLA: no dice cuánto cobrar'; end if;
+  perform public.delivery_update(tok, 'salio');
+  begin
+    perform public.delivery_update(tok, 'entregado');
+    raise exception 'FALLA: entregó un contra entrega sin decir cómo le pagaron';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+  end;
+  v := public.delivery_update(tok, 'entregado', 'efectivo');
+  if v #>> '{payment,status}' <> 'aprobado' or v #>> '{payment,cashMethod}' <> 'efectivo' or (v ->> 'collect')::int <> 0 then
+    raise exception 'FALLA: el cobro no quedó registrado: %', v -> 'payment';
+  end if;
+  reset role;
+  select stock into n from public.inventory where product_id = 'arroz-sushi';
+  if n <> st - 2 then raise exception 'FALLA: el inventario se descontó dos veces'; end if;
+  select count(*) into n from net.enviados where body #>> '{order,code}' = cod ->> 'code';
+  if n <> 2 then raise exception 'FALLA: % avisos del contra entrega en vez de 2', n; end if;
+
+  -- Chat: el cliente escribe con su código, la tienda responde, cada uno ve sus no leídos
+  set local role anon;
+  v := public.customer_send_message(v_code, 'Hola, ¿a qué hora llega?');
+  if jsonb_array_length(v -> 'messages') <> 1 then raise exception 'FALLA: el mensaje no quedó'; end if;
+  begin
+    perform public.customer_send_message('NOEXISTE', 'hola');
+    raise exception 'FALLA: escribió en un pedido que no existe';
+  exception when others then
+    get stacked diagnostics msg = message_text;
+    if msg like 'FALLA%' then raise; end if;
+  end;
+  begin
+    perform public.owner_send_message(oid, 'soy un cliente haciéndome pasar por la tienda');
+    raise exception 'FALLA: el cliente respondió como tienda';
   exception when insufficient_privilege then null;
   end;
+  if public._visibles('order_messages') > 0 then raise exception 'FALLA: el cliente lee todos los mensajes'; end if;
   reset role;
-  raise notice 'ok: cada domiciliario ve y mueve solo sus pedidos con su enlace, y pagar y entregar avisan para el correo con el secreto';
+  select owner_unread into n from public.orders where id = oid;
+  if n <> 1 then raise exception 'FALLA: la tienda no tiene el mensaje como no leído'; end if;
+  set local role authenticated;
+  set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+  perform public.owner_send_message(oid, 'Llega en 20 minutos');
+  select count(*) into n from public.order_messages where order_id = oid;
+  if n <> 2 then raise exception 'FALLA: la tienda no ve los mensajes'; end if;
+  reset role;
+  set local role anon;
+  v := public.get_order(v_code);
+  if (v ->> 'unread')::int <> 1 or v -> 'messages' -> 1 ->> 'sender' <> 'tienda' then raise exception 'FALLA: el cliente no ve la respuesta'; end if;
+  perform public.customer_seen(v_code);
+  if (public.get_order(v_code) ->> 'unread')::int <> 0 then raise exception 'FALLA: no se marcó como leído'; end if;
+  reset role;
+  if (select owner_unread from public.orders where id = oid) <> 0 then raise exception 'FALLA: responder no dejó leído para la tienda'; end if;
+  raise notice 'ok: enlace por pedido sin nombres, contra entrega con cobro, Wompi con secreto y valor exacto, avisos de correo y chat';
 end $$;
+
+-- La configuración de correos y pagos no la lee nadie desde la tienda
+set role anon;
+do $$
+begin
+  perform 1 from private.notify_config;
+  raise exception 'FALLA: el cliente leyó el secreto';
+exception when insufficient_privilege then
+  raise notice 'ok: el secreto de correos y pagos no se puede leer desde la tienda';
+end $$;
+reset role;
 
 -- Un pedido sin correo ya no se acepta
 set role anon;

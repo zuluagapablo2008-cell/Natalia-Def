@@ -39,3 +39,12 @@ body:has(.dl), body:has(.dl-center) { background: #f3f0eb; }
 .dl-done li:last-child { border-bottom: 0; }
 .dl-help { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink-2); font-weight: 700; padding: 12px; }
 .co-fail { display: flex; gap: 8px; align-items: flex-start; background: var(--bad-soft); color: var(--bad); padding: 10px 12px; border-radius: var(--r-sm); font-weight: 600; font-size: 14px; }
+.dl-collect { display: flex; flex-direction: column; align-items: center; background: var(--accent); color: #fff; border-radius: var(--r-lg); padding: 18px; }
+.dl-collect span { font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 13px; }
+.dl-collect strong { font-size: 38px; font-weight: 800; line-height: 1.1; }
+.dl-collect small { opacity: .9; }
+.dl-paid { display: flex; gap: 8px; align-items: center; background: var(--ok-soft); color: var(--ok); font-weight: 800; border-radius: var(--r); padding: 14px 16px; }
+.dl-alert { display: flex; gap: 8px; align-items: center; background: var(--bad-soft); color: var(--bad); font-weight: 800; border-radius: var(--r); padding: 14px 16px; }
+.dl-cash { display: grid; gap: 8px; }
+.dl-cash .pay-m { padding: 12px 14px; border: 1.5px solid var(--line); border-radius: var(--r); background: var(--surface); text-align: left; }
+.dl-cash .pay-m.on { border-color: var(--brand); box-shadow: 0 0 0 3px rgb(14 59 67 / 12%); }

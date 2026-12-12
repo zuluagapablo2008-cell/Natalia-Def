@@ -273,3 +273,11 @@
 .track-invoice svg { flex: none; margin-top: 2px; color: var(--brand); }
 .doc-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 560px) { .doc-choice { grid-template-columns: 1fr; } }
+.track-pay { display: flex; gap: 8px; align-items: center; font-size: 14px; color: var(--ink-2); font-weight: 600; }
+.hdr-orders { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 12px; border-radius: 999px; font-weight: 700; font-size: 14px; color: var(--ink-2); }
+.hdr-orders:hover { background: var(--surface-2); color: var(--ink); }
+.hdr-orders-dot { position: absolute; top: 4px; right: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); border: 2px solid var(--bg); }
+@media (max-width: 640px) { .hdr-orders span:not(.hdr-orders-dot) { display: none; } .hdr-orders { padding: 0 10px; } }
+.my-unread { font-size: 12px; font-weight: 800; color: #fff; background: var(--accent); border-radius: 999px; padding: 2px 8px; }
+.pay-two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 560px) { .pay-two { grid-template-columns: 1fr; } }

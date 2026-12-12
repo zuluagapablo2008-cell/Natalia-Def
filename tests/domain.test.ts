@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { advance, cancel, canCancel, courierMessage, nextStatus } from '../src/domain/orders.ts'
+import { advance, cancel, canCancel, deliveryMessage, nextStatus } from '../src/domain/orders.ts'
 import { applyOrderStock, isSoldOut, levelOf, soldOutKeys, suggestedPurchase } from '../src/domain/inventory.ts'
 import { billingProblem, DraftError, priceLines, quoteDraft } from '../src/domain/pricing.ts'
 import { buildReport } from '../src/domain/report.ts'
@@ -60,7 +60,7 @@ test('el pedido avanza en orden y no se cancela después de enviado', () => {
 
 test('el mensaje del domiciliario trae dirección, celular y productos', () => {
   const o = seedOrders()[0]
-  const m = courierMessage(o)
+  const m = deliveryMessage(o)
   assert.match(m, new RegExp(`#${o.num}`))
   assert.ok(m.includes(o.address))
   assert.ok(m.includes(o.customer.phone))

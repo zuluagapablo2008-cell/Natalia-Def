@@ -4,8 +4,8 @@
     { "source": "/api/(.*)", "destination": "/api/$1" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/(.*)", "destination": "/admin.html" },
-    { "source": "/domiciliario", "destination": "/domiciliario.html" },
-    { "source": "/domiciliario/(.*)", "destination": "/domiciliario.html" },
+    { "source": "/entrega", "destination": "/entrega.html" },
+    { "source": "/entrega/(.*)", "destination": "/entrega.html" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

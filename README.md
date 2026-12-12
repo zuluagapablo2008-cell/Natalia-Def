@@ -4,12 +4,15 @@ Tienda online para la marca nueva de productos del mar en presentaciones para el
 Tiene dos partes en el mismo proyecto:
 
 - **La tienda** en `/` para los clientes: catálogo por categorías, producto con presentaciones,
-  carrito, pago y seguimiento del pedido.
+  carrito, pago con Wompi o contra entrega, y **Tus pedidos** con el estado de cada pedido y un chat con la tienda.
+  El cliente no crea cuenta: el celular recuerda sus pedidos, y desde otro aparato los busca con su código.
 - **El panel** en `/admin` para la dueña: pedidos en tiempo real, productos con fotos y precios,
-  categorías, inventario con lista de compras, zonas de domicilio, domiciliarios, reportes en Excel
+  categorías, inventario con lista de compras, zonas de domicilio, chat con cada cliente, reportes en Excel
   y ajustes de la tienda: datos y redes, portada, domicilio gratis, políticas y facturación electrónica.
-- **La página del domiciliario** en `/domiciliario/<enlace>`: cada domiciliario ve los pedidos que le asignan
-  y marca cuando sale y cuando entrega. La dueña le manda su enlace desde Domicilios.
+- **La página de entrega** en `/entrega/<enlace>`: cada pedido tiene su propio enlace, sin nombre de domiciliario.
+  La dueña lo manda por WhatsApp a quien lleve el pedido, por ejemplo el de una aplicación de domicilios.
+  Ahí se ve la dirección, lo que lleva y cuánto cobrar si es contra entrega, y se marca cuando sale y cuando entrega.
+  El enlace se puede cambiar desde el pedido y deja de servir un día después de entregado.
 
 ## Estado
 
@@ -55,10 +58,15 @@ Sin las variables de Supabase la tienda usa la demostración. Con ellas usa la b
    Ponlas en `.env.local` siguiendo `.env.example`, o en las variables de entorno de Vercel.
 
 Qué queda protegido:
-- El catálogo lo lee cualquiera. Los costos, los domiciliarios y los pedidos solo los ve la dueña.
+- El catálogo lo lee cualquiera. Los costos y los pedidos solo los ve la dueña.
+  El cliente ve su pedido con su código, y el domiciliario solo el pedido de su enlace.
 - El cliente no escribe en las tablas. Crea el pedido con una función que toma los precios del catálogo,
   así nadie puede cambiar el precio desde el navegador.
-- La dueña cambia el estado y el domiciliario de un pedido, y marca su factura como emitida, pero no lo que se pagó.
+- La dueña cambia el estado de un pedido y marca su factura como emitida, pero no lo que se pagó.
+- Un pago de Wompi solo se marca aprobado desde el servidor, con el aviso firmado de Wompi o consultando
+  la transacción, y solo si el valor cobrado es igual al total del pedido.
+- Contra entrega: el pedido le llega a la dueña de una vez y queda pagado cuando el domiciliario
+  marca la entrega y dice si le pagaron en efectivo o por transferencia.
 - El inventario solo lo ve la dueña. Se descuenta al aprobarse el pago, vuelve si el pedido se cancela,
   y cada entrada, conteo, venta y devolución queda anotada. La tienda solo sabe qué está agotado.
 - Mientras no esté Wompi, los pagos de prueba se aprueban sin cobrar. Se apagan al conectar Wompi.
@@ -87,11 +95,15 @@ bash scripts/probar-base-de-datos.sh
 
 ## Qué falta para salir a producción
 
-1. **Wompi real.** Con `VITE_WOMPI_PUBLIC_KEY` la tienda manda al cliente al checkout de Wompi.
-   La firma la calcula `api/wompi-firma.ts` con `WOMPI_INTEGRITY_SECRET` en Vercel.
-   Falta el webhook que marca el pedido como pagado y apagar los pagos de prueba.
+1. **Wompi real.**
+   - En Vercel, en Environment Variables: `VITE_WOMPI_PUBLIC_KEY` con la llave pública,
+     `WOMPI_INTEGRITY_SECRET` con el secreto de integridad, `WOMPI_EVENTS_SECRET` con el secreto de eventos,
+     y `NOTIFY_SECRET` con el valor de `select secret from private.notify_config;`. Luego Redeploy.
+   - En el panel de Wompi, URL de eventos: `https://tienda-natalia.vercel.app/api/wompi-evento`.
+   - Probar con las llaves de prueba, que empiezan por `pub_test_`, y después cambiar a las de producción.
+   - Apagar los pagos de prueba: `update public.settings set demo_payments = false where id = 1;`
 2. **Marca final** con el manual de marca.
-3. **Dominio** y publicación en Vercel.
+3. **Dominio** propio en Vercel.
 
 ## Estructura
 
@@ -103,8 +115,12 @@ src/
   data/               dónde se guardan los datos: demostración o Supabase, carrito y pagos
   shop/               la tienda
   admin/              el panel
+  delivery/           la página de entrega del domiciliario
   ui/                 íconos, logo, foto de producto y componentes
 supabase/             esquema de la base de datos, datos de ejemplo y sus pruebas
-api/wompi-firma.ts    función de Vercel para la firma de Wompi
+api/wompi-firma.ts    firma del pago con el total guardado en la base de datos
+api/wompi-evento.ts   aviso de Wompi cuando un pago se aprueba o se rechaza
+api/wompi-estado.ts   confirma el pago cuando el cliente vuelve de Wompi
+api/correo.ts         correos al cliente con Resend
 tests/                pruebas de la lógica del negocio
 ```

@@ -1,6 +1,6 @@
 import { BRAND } from '../brand.ts'
 import { costOf, type Report } from '../domain/report.ts'
-import { STATUS_LABEL } from '../domain/orders.ts'
+import { paymentLabel, STATUS_LABEL } from '../domain/orders.ts'
 
 const MONEY = '"$"#,##0'
 
@@ -49,7 +49,7 @@ export async function reportWorkbook(r: Report, from: string, to: string) {
     { header: 'Total', key: 'total', width: 13, style: { numFmt: MONEY } },
     { header: 'Costo', key: 'costo', width: 13, style: { numFmt: MONEY } },
     { header: 'Ganancia', key: 'gan', width: 13, style: { numFmt: MONEY } },
-    { header: 'Medio de pago', key: 'pago', width: 14 },
+    { header: 'Medio de pago', key: 'pago', width: 30 },
     { header: 'Estado', key: 'estado', width: 14 },
     { header: 'Factura', key: 'factura', width: 12 },
     { header: 'Documento', key: 'doc', width: 18 },
@@ -63,7 +63,7 @@ export async function reportWorkbook(r: Report, from: string, to: string) {
       num: o.num, fecha: new Date(o.createdAt), cliente: o.customer.name, cel: o.customer.phone, zona: o.zoneName,
       dir: o.address, prod: o.lines.map(l => `${l.qty} x ${l.name} ${l.presentation}`).join(', '),
       sub: o.subtotal, dom: o.delivery, total: o.total, costo: cost, gan: o.subtotal - cost,
-      pago: o.payment.method.toUpperCase(), estado: STATUS_LABEL[o.status],
+      pago: paymentLabel(o), estado: STATUS_LABEL[o.status],
       factura: o.invoice.status === 'no_aplica' ? '' : o.invoice.status === 'emitida' ? 'Emitida' : 'Pendiente',
       doc: o.billing ? `${o.billing.docType} ${o.billing.docNumber}` : '',
       fnombre: o.billing?.name ?? '', fcorreo: o.billing?.email ?? '', fnum: o.invoice.number ?? '',

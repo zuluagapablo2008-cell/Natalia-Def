@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { whatsappLink } from '../brand.ts'
 import { useSnapshot, useStore } from '../data/hooks.tsx'
-import { canCancel, courierLink, courierMessage, isOpen, isPaid, NEXT_ACTION, STATUS_LABEL } from '../domain/orders.ts'
+import {
+  canCancel, deliveryLink, deliveryMessage, isConfirmed, isOpen, NEXT_ACTION, paymentLabel, STATUS_LABEL, toCollect,
+} from '../domain/orders.ts'
 import { fmtDateTime, isoDay, matches, money, timeAgo } from '../domain/util.ts'
-import type { Order, OrderStatus } from '../domain/types.ts'
+import type { ChatMessage, Order, OrderStatus } from '../domain/types.ts'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
 import { Empty, Sheet, Spinner } from '../ui/kit.tsx'
 import { useToast } from '../ui/toast.tsx'
@@ -32,11 +34,10 @@ function useMinuteTick() {
 function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
   const store = useStore()
   const toast = useToast()
-  const { catalog } = useSnapshot()
   const [busy, setBusy] = useState(false)
-  const courier = catalog.couriers.find(c => c.id === o.courierId)
   const action = NEXT_ACTION[o.status]
   const items = o.lines.reduce((s, l) => s + l.qty, 0)
+  const collect = toCollect(o)
 
   const next = async () => {
     setBusy(true)
@@ -56,10 +57,13 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
         <div className="ocard-meta faint">
           <span><Icon name="pin" size={14} /> {o.zoneName}</span>
           <span><Icon name="box" size={14} /> {items} {items === 1 ? 'producto' : 'productos'}</span>
-          {courier && <span><Icon name="truck" size={14} /> {courier.name}</span>}
           {o.invoice.status === 'pendiente' && <span className="ocard-invoice"><Icon name="list" size={14} /> Factura</span>}
+          {(o.ownerUnread ?? 0) > 0 && <span className="ocard-msg"><Icon name="bell" size={14} /> {o.ownerUnread} {o.ownerUnread === 1 ? 'mensaje' : 'mensajes'}</span>}
         </div>
-        <div className="ocard-total num">{money(o.total)}</div>
+        <div className="ocard-total num">
+          {money(o.total)}
+          {collect > 0 && o.status !== 'cancelado' && <span className="ocard-cod">Contra entrega</span>}
+        </div>
       </button>
       {action && (
         <button className="btn btn-primary btn-sm ocard-next" onClick={next} disabled={busy}>
@@ -67,6 +71,92 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
         </button>
       )}
     </article>
+  )
+}
+
+/** Enlace para quien lleve el pedido: lo ve sin saber quién es, solo ese pedido. */
+function DeliveryLinkBlock({ order }: { order: Order }) {
+  const store = useStore()
+  const toast = useToast()
+  const [confirmRenew, setConfirmRenew] = useState(false)
+  if (!order.deliveryToken || order.status === 'cancelado' || order.status === 'entregado') return null
+  const link = deliveryLink(order.deliveryToken)
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Enlace copiado') } catch { toast('No se pudo copiar') }
+  }
+  const renew = async () => {
+    try { await store.renewDeliveryLink(order.id); toast('Enlace nuevo listo. El anterior ya no funciona.') } catch (e) { toast(e instanceof Error ? e.message : 'No se pudo cambiar') }
+    setConfirmRenew(false)
+  }
+  return (
+    <section className="od-block">
+      <h3>Enlace para el domiciliario</h3>
+      <p className="faint small">Mándaselo a quien lleve el pedido. Ve la dirección, lo que lleva{toCollect(order) > 0 ? ' y cuánto cobrar' : ''}, y marca cuando sale y cuando entrega.</p>
+      <div className="dv-link-actions">
+        <a className="btn btn-wa btn-sm" href={`https://wa.me/?text=${encodeURIComponent(deliveryMessage(order, link))}`} target="_blank" rel="noreferrer">
+          <WhatsAppIcon size={16} /> Enviar por WhatsApp
+        </a>
+        <button className="btn btn-ghost btn-sm" onClick={copy}>Copiar enlace</button>
+        {confirmRenew ? (
+          <span className="od-confirm">
+            <span>El enlace actual deja de funcionar.</span>
+            <button className="btn btn-danger btn-sm" onClick={renew}>Cambiar</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setConfirmRenew(false)}>No</button>
+          </span>
+        ) : <button className="btn btn-ghost btn-sm" onClick={() => setConfirmRenew(true)}>Cambiar enlace</button>}
+      </div>
+    </section>
+  )
+}
+
+/** Chat con el cliente del pedido. */
+function ChatBlock({ order }: { order: Order }) {
+  const store = useStore()
+  const toast = useToast()
+  const [msgs, setMsgs] = useState<ChatMessage[] | null>(null)
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const end = useRef<HTMLDivElement>(null)
+
+  // Se vuelve a cargar cuando llega un mensaje: el pedido cambia su cuenta de no leídos.
+  useEffect(() => {
+    let alive = true
+    store.loadMessages(order.id).then(m => { if (alive) setMsgs(m) }).catch(() => { if (alive) setMsgs([]) })
+    void store.markOwnerSeen(order.id)
+    return () => { alive = false }
+  }, [store, order.id, order.ownerUnread, order.customerUnread])
+
+  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }) }, [msgs])
+
+  const send = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    setBusy(true)
+    try {
+      await store.ownerSendMessage(order.id, text)
+      setText('')
+      setMsgs(await store.loadMessages(order.id))
+    } catch (err) { toast(err instanceof Error ? err.message : 'No se pudo enviar') }
+    setBusy(false)
+  }
+
+  return (
+    <section className="od-block">
+      <h3>Mensajes con el cliente</h3>
+      <div className="chat chat-owner">
+        {msgs === null ? <Spinner /> : msgs.length === 0 ? <p className="faint small chat-empty">Todavía no hay mensajes.</p> : msgs.map(m => (
+          <div key={m.id} className={`chat-msg ${m.sender === 'tienda' ? 'mine' : ''}`}>
+            <p>{m.body}</p>
+            <span>{m.sender === 'tienda' ? 'Tú' : order.customer.name.split(' ')[0]} · {fmtDateTime(m.at)}</span>
+          </div>
+        ))}
+        <div ref={end} />
+      </div>
+      <form className="chat-form" onSubmit={send}>
+        <input className="input" placeholder="Escribe una respuesta" value={text} maxLength={1000} onChange={e => setText(e.target.value)} aria-label="Respuesta" />
+        <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()}>{busy ? <Spinner /> : 'Enviar'}</button>
+      </form>
+    </section>
   )
 }
 
@@ -118,10 +208,8 @@ function InvoiceBlock({ order }: { order: Order }) {
 function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) {
   const store = useStore()
   const toast = useToast()
-  const { catalog } = useSnapshot()
   const [busy, setBusy] = useState(false)
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const courier = catalog.couriers.find(c => c.id === order.courierId)
   const action = NEXT_ACTION[order.status]
 
   const run = async (fn: () => Promise<void>, msg?: string) => {
@@ -166,22 +254,8 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
             <h3>Entrega</h3>
             <div className="od-addr"><Icon name="pin" size={18} /><div><strong>{order.address}</strong><span className="faint">{order.zoneName}</span>{order.notes && <span className="od-notes">{order.notes}</span>}</div></div>
           </section>
-          <section className="od-block">
-            <h3>Domiciliario</h3>
-            {catalog.couriers.length ? (
-              <>
-                <select className="select" value={order.courierId ?? ''} onChange={e => run(() => store.assignCourier(order.id, e.target.value || null), 'Domiciliario asignado')} disabled={order.status === 'cancelado'}>
-                  <option value="">Sin asignar</option>
-                  {catalog.couriers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-                {courier && (
-                  <a className="btn btn-wa btn-block" href={whatsappLink(courierMessage(order, courier.token ? courierLink(courier.token) : undefined), courier.phone)} target="_blank" rel="noreferrer">
-                    <WhatsAppIcon size={18} /> Enviar datos a {courier.name}
-                  </a>
-                )}
-              </>
-            ) : <p className="faint">Agrega domiciliarios en la pestaña Domicilios.</p>}
-          </section>
+          <DeliveryLinkBlock order={order} />
+          <ChatBlock order={order} />
         </div>
         <div className="od-col">
           <section className="od-block">
@@ -200,7 +274,9 @@ function OrderDetail({ order, onClose }: { order: Order; onClose: () => void }) 
               <div><dt>Domicilio</dt><dd className="num">{money(order.delivery)}</dd></div>
               <div className="sum-total"><dt>Total</dt><dd className="num">{money(order.total)}</dd></div>
             </dl>
-            <p className="od-paid"><Icon name="shield" size={16} /> Pagado con {order.payment.method === 'pse' ? 'PSE' : order.payment.method === 'nequi' ? 'Nequi' : order.payment.method === 'wompi' ? 'Wompi' : 'tarjeta'} · ref {order.payment.reference}</p>
+            {toCollect(order) > 0
+              ? <p className="od-cod"><Icon name="alert" size={16} /> Contra entrega: el domiciliario cobra {money(order.total)} al entregar.</p>
+              : <p className="od-paid"><Icon name="shield" size={16} /> {paymentLabel(order)} · ref {order.payment.reference}</p>}
           </section>
           {order.billing && <InvoiceBlock order={order} />}
           <section className="od-block">
@@ -222,7 +298,7 @@ export function Orders() {
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState<string | null>(null)
 
-  const paid = snap.orders.filter(isPaid)
+  const paid = snap.orders.filter(isConfirmed)
   const inView = (o: Order, v: View) =>
     v === 'activos' ? isOpen(o) : v === 'todos' ? true : v === 'factura' ? o.invoice.status === 'pendiente' && o.status !== 'cancelado' : o.status === v
   const count = (v: View) => paid.filter(o => inView(o, v)).length

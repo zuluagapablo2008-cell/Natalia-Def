@@ -51,7 +51,7 @@ export function cancel(o: Order, at = new Date().toISOString()): Order {
 }
 
 /** Mensaje de WhatsApp para el domiciliario con lo que necesita para entregar. */
-export function courierMessage(o: Order, link?: string) {
+export function deliveryMessage(o: Order, link?: string) {
   const items = o.lines.map(l => `• ${l.qty} x ${l.name} ${l.presentation}`).join('\n')
   return [
     `Pedido #${o.num}`,
@@ -63,24 +63,47 @@ export function courierMessage(o: Order, link?: string) {
     '',
     items,
     '',
-    'Ya está pagado, no hay que cobrar nada.',
-    link ? `Cuando salgas y cuando entregues, márcalo aquí: ${link}` : '',
+    toCollect(o) > 0 ? `COBRAR AL ENTREGAR: $${toCollect(o).toLocaleString('es-CO')} en efectivo o transferencia` : 'Ya está pagado, no hay que cobrar nada.',
+    link ? `Abre este enlace para ver el pedido y marcar cuando salgas y cuando entregues: ${link}` : '',
   ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n')
 }
 
-/** Los pedidos que el domiciliario todavía tiene que llevar, el más viejo primero. */
-export const courierPending = (orders: Order[]) =>
-  orders.filter(o => o.status === 'recibido' || o.status === 'preparacion' || o.status === 'enviado').sort((a, b) => a.num - b.num)
+/** Pedido que ya le llegó a la tienda: pagado en línea, o contra entrega. */
+export const isConfirmed = (o: Order) => o.payment.status === 'aprobado' || o.payment.method === 'contraentrega'
 
-/** El paso que puede marcar el domiciliario, o un mensaje si no puede. */
-export function courierStep(o: Order, action: 'salio' | 'entregado', at = new Date().toISOString(), by?: string): Order | string {
-  if (action === 'salio') {
-    if (o.status !== 'recibido' && o.status !== 'preparacion') return 'Este pedido ya salió.'
-    return { ...o, status: 'enviado', history: [...o.history, { status: 'enviado', at, by }] }
-  }
-  if (o.status !== 'enviado') return 'Primero marca que saliste con el pedido.'
-  return { ...o, status: 'entregado', history: [...o.history, { status: 'entregado', at, by }] }
+export const isCod = (o: Order) => o.payment.method === 'contraentrega'
+
+/** Lo que hay que cobrar al entregar. 0 si ya está pagado. */
+export const toCollect = (o: Order) => (isCod(o) && o.payment.status !== 'aprobado' ? o.total : 0)
+
+export const METHOD_LABEL: Record<Order['payment']['method'], string> = {
+  wompi: 'Wompi', contraentrega: 'Contra entrega', tarjeta: 'Tarjeta', pse: 'PSE', nequi: 'Nequi',
 }
 
-export const courierLink = (token: string, origin = (globalThis as { location?: { origin: string } }).location?.origin ?? '') =>
-  `${origin}/domiciliario/${token}`
+/** Cómo se pagó, en palabras. */
+export function paymentLabel(o: Order) {
+  if (isCod(o)) {
+    if (o.payment.status !== 'aprobado') return 'Contra entrega, pendiente de cobro'
+    return `Contra entrega, cobrado en ${o.payment.cashMethod === 'transferencia' ? 'transferencia' : 'efectivo'}`
+  }
+  return `Pagado con ${METHOD_LABEL[o.payment.method]}`
+}
+
+/** El paso que marca quien lleva el pedido, o un mensaje si no puede. */
+export function deliveryStep(o: Order, action: 'salio' | 'entregado', cash?: 'efectivo' | 'transferencia', at = new Date().toISOString()): Order | string {
+  if (o.status === 'cancelado') return 'Este pedido fue cancelado. No lo entregues.'
+  if (action === 'salio') {
+    if (o.status !== 'recibido' && o.status !== 'preparacion') return 'Este pedido ya salió.'
+    return { ...o, status: 'enviado', history: [...o.history, { status: 'enviado', at, by: 'Domiciliario' }] }
+  }
+  if (o.status !== 'enviado') return 'Primero marca que saliste con el pedido.'
+  const cod = toCollect(o) > 0
+  if (cod && !cash) return 'Marca si te pagaron en efectivo o por transferencia.'
+  return {
+    ...o, status: 'entregado', history: [...o.history, { status: 'entregado', at, by: 'Domiciliario' }],
+    payment: cod ? { ...o.payment, status: 'aprobado', paidAt: at, cashMethod: cash } : o.payment,
+  }
+}
+
+export const deliveryLink = (token: string, origin = (globalThis as { location?: { origin: string } }).location?.origin ?? '') =>
+  `${origin}/entrega/${token}`

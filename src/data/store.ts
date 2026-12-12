@@ -1,6 +1,6 @@
 import type {
-  Catalog, Category, Courier, CourierAction, CourierSession, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings,
-  StockMovement, Zone,
+  CashMethod, Catalog, Category, ChatMessage, Courier, DeliveryAction, DeliveryView, InvoiceStatus, Order, OrderDraft, PaymentMethod,
+  Product, Settings, StockMovement, Zone,
 } from '../domain/types.ts'
 
 export interface Snapshot {
@@ -60,12 +60,21 @@ export interface ShopStore {
   recordStock(productId: string, presentationId: string, kind: 'entrada' | 'ajuste', qty: number, note: string, unitCost: number | null): Promise<void>
   loadMovements(productId: string, presentationId: string): Promise<StockMovement[]>
 
-  /** Le da al domiciliario un enlace nuevo. El anterior deja de funcionar. */
-  renewCourierLink(id: string): Promise<void>
+  /** Le da al pedido un enlace de entrega nuevo. El anterior deja de funcionar. */
+  renewDeliveryLink(orderId: string): Promise<void>
+  /** Mensajes del chat de un pedido, para la dueña. */
+  loadMessages(orderId: string): Promise<ChatMessage[]>
+  ownerSendMessage(orderId: string, body: string): Promise<void>
+  /** La dueña leyó los mensajes del pedido. */
+  markOwnerSeen(orderId: string): Promise<void>
 
-  // domiciliario, con su enlace
-  courierSession(token: string): Promise<CourierSession>
-  courierUpdate(token: string, orderId: string, action: CourierAction): Promise<Order>
+  // cliente: chat del pedido, con su código
+  sendMessage(code: string, body: string): Promise<Order>
+  markSeen(code: string): Promise<void>
+
+  // quien lleva el pedido, con el enlace de entrega
+  deliveryView(token: string): Promise<DeliveryView>
+  deliveryUpdate(token: string, action: DeliveryAction, cash?: CashMethod): Promise<DeliveryView>
 
   /** Cambia la contraseña de la dueña. */
   changePassword(password: string): Promise<void>

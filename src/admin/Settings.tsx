@@ -7,13 +7,14 @@ import { Icon } from '../ui/Icon.tsx'
 import { Field, Spinner, Toggle } from '../ui/kit.tsx'
 import { useToast } from '../ui/toast.tsx'
 import { setSoundOn, soundOn } from './prefs.ts'
+import { paymentsAreReal } from '../data/payments.ts'
 
 /** Lo que se edita en el formulario. "Recibir pedidos" se guarda aparte, al instante. */
 type Form = Omit<Settings, 'open' | 'demoPayments'>
 const KEYS: (keyof Form)[] = [
   'storeName', 'tagline', 'city', 'address', 'whatsapp', 'email', 'hours', 'instagram', 'facebook', 'tiktok',
   'notice', 'heroTitle', 'heroText', 'heroProductId', 'closedMessage', 'minOrder', 'freeDeliveryFrom',
-  'lowStockDefault', 'sellWithoutStock', 'policies', 'billingEnabled',
+  'lowStockDefault', 'sellWithoutStock', 'policies', 'billingEnabled', 'codEnabled',
 ]
 
 const localPhone = (p: string) => (p.startsWith('57') && p.length === 12 ? p.slice(2) : p)
@@ -193,6 +194,20 @@ export function SettingsPage() {
         {text('closedMessage', 'Mensaje cuando la tienda está cerrada', { max: 200, placeholder: 'En este momento no estamos recibiendo pedidos' })}
       </Section>
 
+      <Section title="Formas de pago" text="El cliente elige al pagar.">
+        <div className="set-pay">
+          <Icon name="card" size={20} />
+          <div>
+            <strong>Pago en línea con Wompi</strong>
+            <span className="faint small">{paymentsAreReal
+              ? 'Conectado. El cliente paga con tarjeta, PSE, Nequi o Bancolombia.'
+              : 'Todavía no está conectado. Mientras tanto, los pagos en línea son de prueba y no cobran.'}</span>
+          </div>
+        </div>
+        <Switch title="Pago contra entrega" checked={form.codEnabled} onChange={v => set('codEnabled', v)}
+          text="El cliente paga en efectivo o transferencia al recibir. El domiciliario ve cuánto cobrar y marca cómo le pagaron." />
+      </Section>
+
       <Section title="Pedidos y domicilios" text="El valor de cada zona se cambia en la pestaña Domicilios.">
         <div className="grid-2">
           <MoneyField label="Pedido mínimo" hint="0 para no tener mínimo" value={form.minOrder} onChange={n => set('minOrder', n)} />
@@ -239,10 +254,10 @@ export function SettingsPage() {
 
       {store.backend === 'supabase' && <PasswordSection />}
 
-      {store.backend === 'supabase' && s.demoPayments && (
+      {store.backend === 'supabase' && s.demoPayments && paymentsAreReal && (
         <section className="panel">
-          <h2 className="panel-title">Pagos de prueba activos</h2>
-          <p className="faint">Los pedidos se aprueban sin cobrar, para probar la tienda. Se apagan al conectar Wompi, antes de abrir al público.</p>
+          <h2 className="panel-title">Pagos de prueba todavía activos</h2>
+          <p className="faint">Wompi ya está conectado. Antes de abrir al público hay que apagar los pagos de prueba en Supabase.</p>
         </section>
       )}
 

@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { phoneDisplay, whatsappLink } from '../brand.ts'
-import { useCart } from '../data/cart.tsx'
+import { myOrders, useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
-import { useSnapshot } from '../data/hooks.tsx'
+import { useSnapshot, useStore } from '../data/hooks.tsx'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
 import { Spinner } from '../ui/kit.tsx'
 import { Logo } from '../ui/Logo.tsx'
@@ -19,6 +19,13 @@ import { ProductPage } from './pages/ProductPage.tsx'
 function Header() {
   const cart = useCart()
   const { categories } = useCatalog()
+  const snap = useSnapshot()
+  const store = useStore()
+  const mine = myOrders()
+  // Trae los pedidos de este celular para saber si hay respuestas de la tienda.
+  const mineKey = mine.join(',')
+  useEffect(() => { mineKey.split(',').filter(Boolean).slice(0, 8).forEach(c => { void store.loadOrder(c) }) }, [store, mineKey])
+  const attention = snap.orders.some(o => mine.includes(o.code) && (o.customerUnread ?? 0) > 0)
   const nav = useNavigate()
   const [searching, setSearching] = useState(false)
   const [q, setQ] = useState('')
@@ -50,6 +57,10 @@ function Header() {
         </nav>
         <div className="hdr-actions">
           <button className="icon-btn" aria-label="Buscar" onClick={() => setSearching(s => !s)}><Icon name="search" /></button>
+          <Link to="/mis-pedidos" className="hdr-orders" aria-label={attention ? 'Tus pedidos, hay novedades' : 'Tus pedidos'}>
+            <Icon name="box" /> <span>Tus pedidos</span>
+            {attention && <span className="hdr-orders-dot" />}
+          </Link>
           <button className={`cart-btn ${bump ? 'bump' : ''}`} onClick={() => cart.setOpen(true)} aria-label={`Carrito, ${cart.count} productos`}>
             <Icon name="cart" />
             {cart.count > 0 && <span className="cart-count">{cart.count}</span>}

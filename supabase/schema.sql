@@ -17,7 +17,11 @@
 --   * demo_payments permite aprobar pagos sin cobrar, para probar. Se apaga al conectar Wompi.
 --   * El inventario solo lo ve la dueña. La tienda solo sabe si algo está disponible o agotado.
 --     Se descuenta al aprobarse el pago y se devuelve si el pedido se cancela.
---   * Cada domiciliario entra con un enlace privado y solo ve y marca los pedidos asignados a él.
+--   * Cada pedido tiene un enlace privado para el domiciliario: ve solo ese pedido, cuánto cobrar,
+--     y marca cuando sale y cuando entrega. No hace falta saber quién es.
+--   * Pago con Wompi o contra entrega. Los pagos de Wompi los confirma payment_update, que solo
+--     acepta el secreto de private.notify_config, el mismo que conocen las funciones de Vercel.
+--   * Cada pedido tiene un chat entre el cliente, que entra con su código, y la tienda.
 --   * Al aprobarse el pago y al entregarse el pedido, la base de datos avisa a la tienda en Vercel
 --     para que le mande el correo al cliente. Se configura en private.notify_config.
 -- =============================================================================
@@ -54,6 +58,7 @@ alter table public.settings add column if not exists low_stock_default  integer 
 alter table public.settings add column if not exists sell_without_stock boolean not null default false;
 alter table public.settings add column if not exists policies           text not null default '' check (char_length(policies) <= 4000);
 alter table public.settings add column if not exists billing_enabled    boolean not null default false;
+alter table public.settings add column if not exists cod_enabled        boolean not null default true;
 
 create or replace function public.touch_updated_at() returns trigger
 language plpgsql set search_path = '' as $$
@@ -157,6 +162,28 @@ alter table public.orders add column if not exists invoice_number text check (ch
 alter table public.orders add column if not exists invoice_at     timestamptz;
 -- true cuando ya se descontó del inventario, para no descontar dos veces ni devolver lo que no salió.
 alter table public.orders add column if not exists stock_applied  boolean not null default false;
+-- Agregado después: pago contra entrega, enlace del domiciliario por pedido y chat.
+alter table public.orders drop constraint if exists orders_payment_method_check;
+alter table public.orders add constraint orders_payment_method_check
+  check (payment_method in ('tarjeta', 'pse', 'nequi', 'wompi', 'contraentrega'));
+alter table public.orders add column if not exists cash_method     text check (cash_method in ('efectivo', 'transferencia'));
+alter table public.orders add column if not exists delivery_token  text not null
+  default replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+do $$ begin
+  alter table public.orders add constraint orders_delivery_token_key unique (delivery_token);
+exception when duplicate_object or duplicate_table then null; end $$;
+alter table public.orders add column if not exists owner_unread    integer not null default 0;
+alter table public.orders add column if not exists customer_unread integer not null default 0;
+
+-- Mensajes entre el cliente y la tienda, por pedido.
+create table if not exists public.order_messages (
+  id         bigint generated always as identity primary key,
+  order_id   uuid not null references public.orders (id) on delete cascade,
+  sender     text not null check (sender in ('cliente', 'tienda')),
+  body       text not null check (char_length(body) between 1 and 1000),
+  created_at timestamptz not null default now()
+);
+create index if not exists order_messages_order_idx on public.order_messages (order_id, id);
 create index if not exists orders_paid_idx on public.orders (payment_status, num desc);
 create index if not exists orders_updated_idx on public.orders (updated_at desc);
 
@@ -206,6 +233,7 @@ alter table public.couriers      enable row level security;
 alter table public.orders        enable row level security;
 alter table public.inventory     enable row level security;
 alter table public.inventory_movements enable row level security;
+alter table public.order_messages enable row level security;
 
 -- Catálogo: lectura pública, escritura de la dueña.
 do $$
@@ -237,6 +265,9 @@ create policy inventory_owner_read on public.inventory for select to authenticat
 drop policy if exists inventory_movements_owner_read on public.inventory_movements;
 create policy inventory_movements_owner_read on public.inventory_movements for select to authenticated using ((select public.is_owner()));
 
+drop policy if exists order_messages_owner_read on public.order_messages;
+create policy order_messages_owner_read on public.order_messages for select to authenticated using ((select public.is_owner()));
+
 drop policy if exists orders_owner_read on public.orders;
 create policy orders_owner_read on public.orders for select to authenticated using ((select public.is_owner()));
 drop policy if exists orders_owner_update on public.orders;
@@ -254,6 +285,9 @@ grant select on public.orders to authenticated;
 -- El inventario se lee directo, pero solo cambia con las funciones de más abajo, para que cada cambio quede anotado.
 grant select on public.inventory, public.inventory_movements to authenticated;
 revoke insert, update, delete, truncate on public.inventory, public.inventory_movements from anon, authenticated;
+-- Los mensajes se leen directo, pero se escriben con las funciones de chat, que llevan la cuenta de los no leídos.
+grant select on public.order_messages to authenticated;
+revoke insert, update, delete, truncate on public.order_messages from anon, authenticated;
 
 -- Defensa extra: nadie crea ni borra pedidos directo, ni toca la lista de dueñas, ni sus columnas de pago.
 revoke all on public.owners from anon, authenticated;
@@ -263,7 +297,7 @@ revoke insert, delete, truncate on public.settings from anon, authenticated;
 revoke update on public.settings from anon;
 -- La dueña solo cambia el estado, el domiciliario y el historial. Lo del pago y los valores no se tocan.
 revoke update on public.orders from authenticated;
-grant update (status, courier_id, history, invoice_status, invoice_number, invoice_at) on public.orders to authenticated;
+grant update (status, courier_id, history, invoice_status, invoice_number, invoice_at, delivery_token, owner_unread) on public.orders to authenticated;
 
 -- ------------------------------------------------------------------ ayudas --
 -- El pedido como lo ve el cliente: sin costos ni domiciliario.
@@ -276,7 +310,7 @@ language sql stable set search_path = '' as $$
     'lines', (select coalesce(jsonb_agg(l || '{"unitCost": 0}'::jsonb), '[]'::jsonb) from jsonb_array_elements(o.lines) l),
     'subtotal', o.subtotal, 'delivery', o.delivery, 'total', o.total,
     'payment', jsonb_build_object('method', o.payment_method, 'status', o.payment_status,
-                                  'reference', o.payment_reference, 'paidAt', o.paid_at),
+                                  'reference', o.payment_reference, 'paidAt', o.paid_at, 'cashMethod', o.cash_method),
     'status', o.status, 'courierId', null, 'history', o.history,
     'billing', o.billing,
     'invoice', jsonb_build_object('status', o.invoice_status, 'number', o.invoice_number, 'at', o.invoice_at)
@@ -329,7 +363,8 @@ begin
   select * into z from public.zones where id = p ->> 'zoneId';
   if not found then raise exception 'Elige tu zona de entrega.'; end if;
   if v_addr = '' then raise exception 'Escribe la dirección de entrega.'; end if;
-  if p_method is null or p_method not in ('tarjeta', 'pse', 'nequi', 'wompi') then raise exception 'Medio de pago inválido.'; end if;
+  if p_method is null or p_method not in ('tarjeta', 'pse', 'nequi', 'wompi', 'contraentrega') then raise exception 'Medio de pago inválido.'; end if;
+  if p_method = 'contraentrega' and not s.cod_enabled then raise exception 'El pago contra entrega no está disponible. Paga en línea.'; end if;
   if jsonb_typeof(p -> 'items') is distinct from 'array' or jsonb_array_length(p -> 'items') = 0 then
     raise exception 'Tu carrito está vacío.';
   end if;
@@ -391,14 +426,68 @@ begin
           v_bill, case when v_bill is null then 'no_aplica' else 'pendiente' end)
   returning * into o;
 
-  update public.orders set payment_reference = o.code || '-' || o.num where id = o.id returning * into o;
+  if p_method = 'contraentrega' then
+    -- Contra entrega: el pedido le llega a la tienda de una vez y el inventario se aparta ya.
+    for it in select value from jsonb_array_elements(o.lines) loop
+      perform public._stock_move(it ->> 'productId', it ->> 'presentationId', -(it ->> 'qty')::int, 'venta', 'Pedido #' || o.num, o.num);
+    end loop;
+    update public.orders set payment_reference = o.code || '-' || o.num, stock_applied = true,
+      history = jsonb_build_array(jsonb_build_object('status', 'recibido', 'at', now()))
+      where id = o.id returning * into o;
+  else
+    update public.orders set payment_reference = o.code || '-' || o.num where id = o.id returning * into o;
+  end if;
   return public._customer_order(o);
 end $$;
 
+-- El cliente consulta su pedido con el código: estado, pago y los mensajes con la tienda.
 create or replace function public.get_order(p_code text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select public._customer_order(o) from public.orders o where o.code = upper(trim(p_code));
+  select public._customer_order(o) || jsonb_build_object(
+    'unread', o.customer_unread,
+    'messages', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'sender', m.sender, 'body', m.body, 'at', m.created_at) order by m.id), '[]'::jsonb)
+                 from public.order_messages m where m.order_id = o.id))
+  from public.orders o where o.code = upper(trim(p_code));
 $$;
+
+-- --------------------------------------------------------------------- chat --
+create or replace function public.customer_send_message(p_code text, p_body text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare o public.orders; v_body text := trim(coalesce(p_body, ''));
+begin
+  select * into o from public.orders where code = upper(trim(p_code));
+  if not found then raise exception 'No encontramos ese pedido.'; end if;
+  if v_body = '' then raise exception 'Escribe un mensaje.'; end if;
+  if char_length(v_body) > 1000 then raise exception 'El mensaje es muy largo.'; end if;
+  if (select count(*) from public.order_messages where order_id = o.id and sender = 'cliente' and created_at > now() - interval '10 minutes') >= 20 then
+    raise exception 'Enviaste muchos mensajes seguidos. Espera un momento.';
+  end if;
+  insert into public.order_messages (order_id, sender, body) values (o.id, 'cliente', v_body);
+  update public.orders set owner_unread = owner_unread + 1 where id = o.id;
+  return public.get_order(o.code);
+end $$;
+
+create or replace function public.customer_seen(p_code text) returns void
+language sql security definer set search_path = '' as $$
+  update public.orders set customer_unread = 0 where code = upper(trim(p_code)) and customer_unread > 0;
+$$;
+
+create or replace function public.owner_send_message(p_order uuid, p_body text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v_body text := trim(coalesce(p_body, ''));
+begin
+  if not public.is_owner() then raise exception 'Solo la tienda puede responder.' using errcode = '42501'; end if;
+  if v_body = '' or char_length(v_body) > 1000 then raise exception 'Revisa el mensaje.'; end if;
+  insert into public.order_messages (order_id, sender, body) values (p_order, 'tienda', v_body);
+  update public.orders set customer_unread = customer_unread + 1, owner_unread = 0 where id = p_order;
+end $$;
+
+revoke all on function public.customer_send_message(text, text) from public;
+revoke all on function public.customer_seen(text) from public;
+revoke all on function public.owner_send_message(uuid, text) from public, anon;
+grant execute on function public.customer_send_message(text, text) to anon, authenticated;
+grant execute on function public.customer_seen(text) to anon, authenticated;
+grant execute on function public.owner_send_message(uuid, text) to authenticated;
 
 -- Solo para probar mientras no hay Wompi: aprueba o rechaza un pago pendiente sin cobrar.
 create or replace function public.demo_settle_payment(p_code text, p_approved boolean) returns jsonb
@@ -412,7 +501,7 @@ begin
     payment_status = case when p_approved then 'aprobado' else 'rechazado' end,
     paid_at        = case when p_approved then now() end,
     history        = case when p_approved then jsonb_build_array(jsonb_build_object('status', 'recibido', 'at', now())) else history end
-  where code = upper(trim(p_code)) and payment_status = 'pendiente'
+  where code = upper(trim(p_code)) and payment_status = 'pendiente' and payment_method <> 'contraentrega'
   returning * into o;
   if not found then
     select * into o from public.orders where code = upper(trim(p_code));
@@ -527,52 +616,65 @@ grant execute on function public.get_order(text) to anon, authenticated;
 grant execute on function public.demo_settle_payment(text, boolean) to anon, authenticated;
 grant execute on function public.is_owner() to anon, authenticated;
 
--- ------------------------------------------------------------- domiciliarios --
--- Lo que ve el domiciliario con su enlace: sus pedidos pendientes y los que entregó en las últimas horas.
-create or replace function public.courier_session(p_token text) returns jsonb
+-- ------------------------------------------------------- entrega por pedido --
+-- Las funciones del enlace por domiciliario se reemplazaron por el enlace por pedido.
+drop function if exists public.courier_session(text);
+drop function if exists public.courier_update(text, uuid, text);
+
+-- Lo que ve quien abre el enlace de entrega de un pedido: a dónde va, qué lleva y cuánto cobrar.
+create or replace function public.delivery_view(p_token text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
-declare c public.couriers;
+declare o public.orders;
 begin
-  select * into c from public.couriers where access_token = p_token and char_length(p_token) >= 32;
-  if not found then raise exception 'Este enlace ya no sirve. Pídele uno nuevo a la tienda.' using errcode = '28000'; end if;
-  return jsonb_build_object(
-    'courier', jsonb_build_object('id', c.id, 'name', c.name),
-    'store', (select jsonb_build_object('name', store_name, 'whatsapp', whatsapp, 'city', city) from public.settings where id = 1),
-    'orders', (select coalesce(jsonb_agg(public._customer_order(o) order by o.num), '[]'::jsonb)
-               from public.orders o
-               where o.courier_id = c.id and o.payment_status = 'aprobado'
-                 and (o.status in ('recibido', 'preparacion', 'enviado')
-                      or (o.status = 'entregado' and o.updated_at > now() - interval '18 hours'))));
+  select * into o from public.orders where delivery_token = p_token and char_length(p_token) >= 32;
+  if not found then raise exception 'Este enlace no es válido. Pídele uno nuevo a la tienda.' using errcode = '28000'; end if;
+  if o.payment_status <> 'aprobado' and o.payment_method <> 'contraentrega' then
+    raise exception 'Este pedido todavía no está confirmado.' using errcode = '28000';
+  end if;
+  if o.status = 'entregado' and o.updated_at < now() - interval '24 hours' then
+    raise exception 'Este enlace ya venció porque el pedido se entregó.' using errcode = '28000';
+  end if;
+  return public._customer_order(o) || jsonb_build_object(
+    'collect', case when o.payment_method = 'contraentrega' and o.payment_status <> 'aprobado' then o.total else 0 end,
+    'store', (select jsonb_build_object('name', store_name, 'whatsapp', whatsapp, 'city', city) from public.settings where id = 1));
 end $$;
 
--- El domiciliario marca que salió con el pedido o que lo entregó.
-create or replace function public.courier_update(p_token text, p_order uuid, p_action text) returns jsonb
+-- Quien lleva el pedido marca que salió y que lo entregó. Si es contra entrega, dice cómo le pagaron.
+create or replace function public.delivery_update(p_token text, p_action text, p_cash text default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare c public.couriers; o public.orders; v_next text;
+declare o public.orders; v_cod boolean;
 begin
-  select * into c from public.couriers where access_token = p_token and char_length(p_token) >= 32;
-  if not found then raise exception 'Este enlace ya no sirve. Pídele uno nuevo a la tienda.' using errcode = '28000'; end if;
-  select * into o from public.orders where id = p_order and courier_id = c.id and payment_status = 'aprobado' for update;
-  if not found then raise exception 'Este pedido ya no está asignado a ti.'; end if;
+  select * into o from public.orders where delivery_token = p_token and char_length(p_token) >= 32 for update;
+  if not found then raise exception 'Este enlace no es válido. Pídele uno nuevo a la tienda.' using errcode = '28000'; end if;
+  if o.payment_status <> 'aprobado' and o.payment_method <> 'contraentrega' then raise exception 'Este pedido todavía no está confirmado.'; end if;
+  if o.status = 'cancelado' then raise exception 'Este pedido fue cancelado. No lo entregues.'; end if;
+  v_cod := o.payment_method = 'contraentrega' and o.payment_status <> 'aprobado';
   if p_action = 'salio' then
     if o.status not in ('recibido', 'preparacion') then raise exception 'Este pedido ya salió.'; end if;
-    v_next := 'enviado';
+    update public.orders set status = 'enviado',
+      history = history || jsonb_build_array(jsonb_build_object('status', 'enviado', 'at', now(), 'by', 'Domiciliario'))
+      where id = o.id returning * into o;
   elsif p_action = 'entregado' then
     if o.status <> 'enviado' then raise exception 'Primero marca que saliste con el pedido.'; end if;
-    v_next := 'entregado';
+    if v_cod and (p_cash is null or p_cash not in ('efectivo', 'transferencia')) then
+      raise exception 'Marca si te pagaron en efectivo o por transferencia.';
+    end if;
+    update public.orders set status = 'entregado',
+      history = history || jsonb_build_array(jsonb_build_object('status', 'entregado', 'at', now(), 'by', 'Domiciliario')),
+      payment_status = case when v_cod then 'aprobado' else payment_status end,
+      paid_at = case when v_cod then now() else paid_at end,
+      cash_method = case when v_cod then p_cash else cash_method end
+      where id = o.id returning * into o;
   else
     raise exception 'Acción inválida.';
   end if;
-  update public.orders
-    set status = v_next, history = history || jsonb_build_array(jsonb_build_object('status', v_next, 'at', now(), 'by', c.name))
-    where id = o.id returning * into o;
-  return public._customer_order(o);
+  return public.delivery_view(p_token);
 end $$;
 
-revoke all on function public.courier_session(text) from public;
-revoke all on function public.courier_update(text, uuid, text) from public;
-grant execute on function public.courier_session(text) to anon, authenticated;
-grant execute on function public.courier_update(text, uuid, text) to anon, authenticated;
+revoke all on function public.delivery_view(text) from public;
+revoke all on function public.delivery_update(text, text, text) from public;
+grant execute on function public.delivery_view(text) to anon, authenticated;
+grant execute on function public.delivery_update(text, text, text) to anon, authenticated;
 
 -- ------------------------------------------------------------ correos al cliente --
 -- La base de datos le avisa a la función api/correo de Vercel, y esa función manda el correo.
@@ -601,8 +703,9 @@ create or replace function public._orders_notify() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare cfg private.notify_config; v_kind text;
 begin
-  if new.payment_status = 'aprobado' and old.payment_status <> 'aprobado' then v_kind := 'pago';
+  if new.payment_method = 'contraentrega' and old.payment_reference is null and new.payment_reference is not null then v_kind := 'pedido';
   elsif new.status = 'entregado' and old.status <> 'entregado' and new.payment_status = 'aprobado' then v_kind := 'entrega';
+  elsif new.payment_status = 'aprobado' and old.payment_status <> 'aprobado' and new.payment_method <> 'contraentrega' then v_kind := 'pago';
   else return null;
   end if;
   if coalesce(new.customer_email, '') = '' then return null; end if;
@@ -629,6 +732,56 @@ create trigger orders_notify after update on public.orders
   for each row execute function public._orders_notify();
 revoke all on function public._orders_notify() from public, anon, authenticated;
 
+-- ---------------------------------------------------------------- Wompi --
+-- Las funciones de Vercel confirman aquí los pagos de Wompi, con el secreto de private.notify_config.
+-- p_status es el de Wompi: APPROVED, DECLINED, VOIDED, ERROR o PENDING.
+create or replace function public.payment_update(p_secret text, p_reference text, p_status text, p_tx text, p_amount_cents bigint)
+returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare o public.orders;
+begin
+  if p_secret is null or p_secret <> (select secret from private.notify_config where id = 1) then
+    raise exception 'No autorizado.' using errcode = '42501';
+  end if;
+  select * into o from public.orders where payment_reference = p_reference for update;
+  if not found then raise exception 'No hay un pedido con esa referencia.'; end if;
+  if o.payment_status <> 'pendiente' or o.payment_method = 'contraentrega' then
+    return jsonb_build_object('code', o.code, 'status', o.payment_status, 'changed', false);
+  end if;
+  if p_status = 'APPROVED' then
+    if p_amount_cents is distinct from o.total::bigint * 100 then
+      raise exception 'El valor pagado no coincide con el pedido #%.', o.num;
+    end if;
+    update public.orders set payment_status = 'aprobado', paid_at = now(), payment_tx = left(p_tx, 80), payment_method = 'wompi',
+      history = jsonb_build_array(jsonb_build_object('status', 'recibido', 'at', now()))
+      where id = o.id returning * into o;
+  elsif p_status in ('DECLINED', 'VOIDED', 'ERROR') then
+    update public.orders set payment_status = 'rechazado', payment_tx = left(p_tx, 80) where id = o.id returning * into o;
+  else
+    return jsonb_build_object('code', o.code, 'status', o.payment_status, 'changed', false);
+  end if;
+  return jsonb_build_object('code', o.code, 'status', o.payment_status, 'changed', true);
+end $$;
+
+-- La firma de Wompi necesita el total real del pedido, no el que mande el navegador.
+create or replace function public.payment_info(p_secret text, p_code text) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare o public.orders;
+begin
+  if p_secret is null or p_secret <> (select secret from private.notify_config where id = 1) then
+    raise exception 'No autorizado.' using errcode = '42501';
+  end if;
+  select * into o from public.orders where code = upper(trim(p_code));
+  if not found then raise exception 'No encontramos ese pedido.'; end if;
+  return jsonb_build_object('reference', o.payment_reference, 'amountInCents', o.total::bigint * 100, 'status', o.payment_status,
+                            'method', o.payment_method, 'name', o.customer_name, 'email', o.customer_email, 'phone', o.customer_phone);
+end $$;
+
+revoke all on function public.payment_update(text, text, text, text, bigint) from public;
+revoke all on function public.payment_info(text, text) from public;
+grant execute on function public.payment_update(text, text, text, text, bigint) to anon, authenticated;
+grant execute on function public.payment_info(text, text) to anon, authenticated;
+
 -- ------------------------------------------------------------------- fotos --
 insert into storage.buckets (id, name, public) values ('productos', 'productos', true)
   on conflict (id) do update set public = true;
@@ -647,7 +800,7 @@ create policy productos_owner_delete on storage.objects for delete to authentica
 do $$
 declare t text;
 begin
-  foreach t in array array['orders', 'products', 'categories', 'zones', 'settings', 'inventory'] loop
+  foreach t in array array['orders', 'products', 'categories', 'zones', 'settings', 'inventory', 'order_messages'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

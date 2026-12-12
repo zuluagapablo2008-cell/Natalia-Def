@@ -1,15 +1,16 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
 import { stockKey } from '../domain/inventory.ts'
-import { advance, cancel, canCancel, isPaid } from '../domain/orders.ts'
+import { advance, cancel, canCancel, isConfirmed } from '../domain/orders.ts'
 import { defaultSettings } from '../domain/seed.ts'
 import { uid } from '../domain/util.ts'
 import type {
-  Catalog, Category, Courier, CourierAction, CourierSession, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product, Settings, Zone,
+  CashMethod, Catalog, Category, Courier, DeliveryAction, DeliveryView, InvoiceStatus, Order, OrderDraft, PaymentMethod, Product,
+  Settings, Zone,
 } from '../domain/types.ts'
 import {
   costsOf, jsonToOrder, productToRow, rowToCategory, rowToCourier, rowToMovement, rowToOrder, rowToProduct, rowToSettings,
   rowToStock, rowToZone, settingsToRow, SETTINGS_COLUMNS, type CategoryRow, type CostRow, type CourierRow, type InventoryRow,
-  type MovementRow, type OrderRow, type ProductRow, type SettingsRow, type ZoneRow,
+  rowToMessage, type MessageRow, type MovementRow, type OrderRow, type ProductRow, type SettingsRow, type ZoneRow,
 } from './supabaseMappers.ts'
 import { StoreError, type ShopStore, type Snapshot } from './store.ts'
 
@@ -99,7 +100,7 @@ export class SupabaseStore implements ShopStore {
   }
 
   private upsertOwnerOrder(o: Order) {
-    if (!isPaid(o)) return
+    if (!isConfirmed(o)) return
     this.ownerOrders = [o, ...this.ownerOrders.filter(x => x.id !== o.id)]
     this.publishOrders()
   }
@@ -189,7 +190,7 @@ export class SupabaseStore implements ShopStore {
     const [costs, couriers, orders] = await Promise.all([
       this.sb.from('product_costs').select('*').returns<CostRow[]>(),
       this.sb.from('couriers').select('*').order('name').returns<CourierRow[]>(),
-      this.sb.from('orders').select('*').eq('payment_status', 'aprobado').order('num', { ascending: false }).limit(ORDER_LIMIT).returns<OrderRow[]>(),
+      this.sb.from('orders').select('*').or('payment_status.eq.aprobado,payment_method.eq.contraentrega').order('num', { ascending: false }).limit(ORDER_LIMIT).returns<OrderRow[]>(),
     ])
     for (const r of [costs, couriers, orders]) if (r.error) fail(r.error)
     this.rows.costs = Object.fromEntries((costs.data ?? []).map(r => [r.product_id, r.costs]))
@@ -233,7 +234,7 @@ export class SupabaseStore implements ShopStore {
   private async poll() {
     void this.loadAvailability()
     if (!this.snap.authorized) return
-    let q = this.sb.from('orders').select('*').eq('payment_status', 'aprobado').order('updated_at').limit(500)
+    let q = this.sb.from('orders').select('*').or('payment_status.eq.aprobado,payment_method.eq.contraentrega').order('updated_at').limit(500)
     if (this.lastUpdate) q = q.gt('updated_at', this.lastUpdate)
     const { data, error } = await q.returns<OrderRow[]>()
     if (error || !data) return
@@ -370,25 +371,56 @@ export class SupabaseStore implements ShopStore {
     this.setCatalog({ couriers: [...this.snap.catalog.couriers.filter(x => x.id !== c.id), saved].sort((a, b) => a.name.localeCompare(b.name)) })
   }
 
-  async renewCourierLink(id: string) {
+  // ------------------------------------------------------------------- chat
+  async sendMessage(code: string, body: string) {
+    const { data, error } = await this.sb.rpc('customer_send_message', { p_code: code, p_body: body })
+    if (error) fail(error)
+    return this.remember(jsonToOrder(data as Order))
+  }
+
+  async markSeen(code: string) {
+    await this.sb.rpc('customer_seen', { p_code: code })
+  }
+
+  async loadMessages(orderId: string) {
+    const { data, error } = await this.sb.from('order_messages').select('*').eq('order_id', orderId).order('id').returns<MessageRow[]>()
+    if (error) fail(error)
+    return (data ?? []).map(rowToMessage)
+  }
+
+  async ownerSendMessage(orderId: string, body: string) {
+    const { error } = await this.sb.rpc('owner_send_message', { p_order: orderId, p_body: body })
+    if (error) fail(error)
+    void this.poll()
+  }
+
+  async markOwnerSeen(orderId: string) {
+    const o = this.ownerOrders.find(x => x.id === orderId)
+    if (!o?.ownerUnread) return
+    this.upsertOwnerOrder({ ...o, ownerUnread: 0 })
+    await this.sb.from('orders').update({ owner_unread: 0 }).eq('id', orderId)
+  }
+
+  // ------------------------------------------------------- entrega por pedido
+  async renewDeliveryLink(orderId: string) {
     const token = (uid() + uid()).replace(/-/g, '')
-    const { data, error } = await this.sb.from('couriers').update({ access_token: token }).eq('id', id).select('*').single<CourierRow>()
+    const { data, error } = await this.sb.from('orders').update({ delivery_token: token }).eq('id', orderId).select('*').returns<OrderRow[]>()
     if (error) fail(error)
-    const saved = rowToCourier(data!)
-    this.setCatalog({ couriers: this.snap.catalog.couriers.map(x => (x.id === id ? saved : x)) })
+    if (data?.[0]) this.upsertOwnerOrder(rowToOrder(data[0]))
   }
 
-  async courierSession(token: string) {
-    const { data, error } = await this.sb.rpc('courier_session', { p_token: token })
-    if (error) fail(error, 'No pudimos cargar tus entregas. Revisa tu conexión.')
-    const d = data as CourierSession
-    return { ...d, orders: (d.orders ?? []).map(o => jsonToOrder(o)) }
+  async deliveryView(token: string) {
+    const { data, error } = await this.sb.rpc('delivery_view', { p_token: token })
+    if (error) fail(error, 'No pudimos cargar el pedido. Revisa tu conexión.')
+    const d = data as DeliveryView
+    return { ...jsonToOrder(d), collect: d.collect, store: d.store }
   }
 
-  async courierUpdate(token: string, orderId: string, action: CourierAction) {
-    const { data, error } = await this.sb.rpc('courier_update', { p_token: token, p_order: orderId, p_action: action })
+  async deliveryUpdate(token: string, action: DeliveryAction, cash?: CashMethod) {
+    const { data, error } = await this.sb.rpc('delivery_update', { p_token: token, p_action: action, p_cash: cash ?? null })
     if (error) fail(error)
-    return jsonToOrder(data as Order)
+    const d = data as DeliveryView
+    return { ...jsonToOrder(d), collect: d.collect, store: d.store }
   }
 
   async deleteCourier(id: string) {

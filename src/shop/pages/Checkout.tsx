@@ -10,10 +10,10 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Empty, Field, Sheet, Spinner } from '../../ui/kit.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
 
-const METHODS: { id: PaymentMethod; label: string; icon: 'card' | 'bank' | 'phone'; text: string }[] = [
-  { id: 'tarjeta', label: 'Tarjeta', icon: 'card', text: 'Crédito o débito' },
-  { id: 'pse', label: 'PSE', icon: 'bank', text: 'Desde tu banco' },
-  { id: 'nequi', label: 'Nequi', icon: 'phone', text: 'Desde la app' },
+/** Las dos formas de pago de la tienda. Wompi ya trae tarjeta, PSE, Nequi y botón Bancolombia. */
+const METHODS: { id: PaymentMethod; label: string; icon: 'card' | 'truck'; text: string }[] = [
+  { id: 'wompi', label: 'Pagar en línea', icon: 'card', text: 'Tarjeta, PSE, Nequi o Bancolombia, con Wompi' },
+  { id: 'contraentrega', label: 'Pago contra entrega', icon: 'truck', text: 'En efectivo o transferencia al recibir' },
 ]
 
 export function Checkout() {
@@ -29,7 +29,7 @@ export function Checkout() {
   const [zoneId, setZoneId] = useState(saved.zoneId && catalog.zones.some(z => z.id === saved.zoneId) ? saved.zoneId : '')
   const [address, setAddress] = useState(saved.address ?? '')
   const [notes, setNotes] = useState(saved.notes ?? '')
-  const [method, setMethod] = useState<PaymentMethod>(paymentsAreReal ? 'wompi' : 'tarjeta')
+  const [method, setMethod] = useState<PaymentMethod>('wompi')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [fail, setFail] = useState('')
@@ -83,6 +83,11 @@ export function Checkout() {
         billing: billingOn && wantsInvoice ? billing : null,
       }, method)
       rememberOrder(order.code)
+      if (method === 'contraentrega') {
+        cart.clear()
+        nav(`/pedido/${order.code}?nuevo=1`, { replace: true })
+        return
+      }
       if (paymentsAreReal) {
         await redirectToWompi(order)
         return
@@ -195,11 +200,9 @@ export function Checkout() {
 
           <section className="co-card">
             <h2 className="co-h"><span>3</span> Pago</h2>
-            {paymentsAreReal ? (
-              <p className="muted">Al continuar te llevamos a Wompi para pagar con tarjeta, PSE, Nequi o Bancolombia.</p>
-            ) : (
-              <div className="pay-methods" role="radiogroup" aria-label="Medio de pago">
-                {METHODS.map(m => (
+            {(
+              <div className="pay-methods pay-two" role="radiogroup" aria-label="Medio de pago">
+                {METHODS.filter(m => m.id !== 'contraentrega' || catalog.settings.codEnabled).map(m => (
                   <button type="button" key={m.id} role="radio" aria-checked={method === m.id} className={`pay-m ${method === m.id ? 'on' : ''}`} onClick={() => setMethod(m.id)}>
                     <Icon name={m.icon} size={22} />
                     <strong>{m.label}</strong>
@@ -208,7 +211,9 @@ export function Checkout() {
                 ))}
               </div>
             )}
-            <p className="co-secure"><Icon name="shield" size={16} /> Pago procesado por Wompi de Bancolombia. No guardamos los datos de tu tarjeta.</p>
+            {method === 'contraentrega'
+              ? <p className="co-secure"><Icon name="truck" size={16} /> Le pagas {money(total)} al domiciliario cuando te entregue el pedido.</p>
+              : <p className="co-secure"><Icon name="shield" size={16} /> Al continuar te llevamos a Wompi, de Bancolombia. No guardamos los datos de tu tarjeta.</p>}
           </section>
         </div>
 
@@ -234,7 +239,7 @@ export function Checkout() {
             </dl>
             {fail && <p className="co-fail"><Icon name="alert" size={17} /> {fail}</p>}
             <button className="btn btn-accent btn-lg btn-block" type="submit" disabled={busy || !catalog.settings.open}>
-              {busy ? <Spinner /> : <>Pagar {money(total)}</>}
+              {busy ? <Spinner /> : method === 'contraentrega' ? <>Hacer pedido · {money(total)}</> : <>Pagar {money(total)}</>}
             </button>
             {!catalog.settings.open && <p className="faint small">La tienda no está recibiendo pedidos en este momento.</p>}
           </div>
@@ -251,7 +256,7 @@ export function Checkout() {
             <div className="demo-amount">
               <span className="faint">Total a pagar</span>
               <strong className="num">{money(pending.total)}</strong>
-              <span className="faint">Pedido #{pending.num} · {METHODS.find(m => m.id === pending.payment.method)?.label}</span>
+              <span className="faint">Pedido #{pending.num} · Wompi</span>
             </div>
             <button className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={() => settle(true)}>
               {busy ? <Spinner /> : 'Aprobar pago'}

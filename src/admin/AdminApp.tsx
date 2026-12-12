@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import { DEMO_LOGIN } from '../data/localStore.ts'
 import { useSnapshot, useStore } from '../data/hooks.tsx'
-import { isPaid } from '../domain/orders.ts'
+import { isConfirmed } from '../domain/orders.ts'
 import { Icon, type IconName } from '../ui/Icon.tsx'
 import { Field, Spinner } from '../ui/kit.tsx'
 import { Logo } from '../ui/Logo.tsx'
@@ -89,7 +89,7 @@ function useNewOrderAlert(newCount: number, latestNum: number, storeName: string
 export function AdminApp() {
   const snap = useSnapshot()
   const store = useStore()
-  const paid = snap.orders.filter(isPaid)
+  const paid = snap.orders.filter(isConfirmed)
   const newCount = paid.filter(o => o.status === 'recibido').length
   useNewOrderAlert(newCount, paid[0]?.num ?? 0, snap.catalog.settings.storeName)
 

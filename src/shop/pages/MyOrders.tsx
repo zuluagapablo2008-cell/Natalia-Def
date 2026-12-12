@@ -15,7 +15,7 @@ export function MyOrders() {
   const [code, setCode] = useState('')
   const mine = myOrders()
     .map(c => snap.orders.find(o => o.code === c))
-    .filter(o => o && o.payment.status === 'aprobado')
+    .filter(o => o && (o.payment.status === 'aprobado' || o.payment.method === 'contraentrega'))
 
   const find = (e: FormEvent) => {
     e.preventDefault()
@@ -24,7 +24,8 @@ export function MyOrders() {
 
   return (
     <div className="wrap page-pad narrow">
-      <h1 className="display h-page">Mis pedidos</h1>
+      <h1 className="display h-page">Tus pedidos</h1>
+      <p className="faint">Los pedidos que hiciste desde este celular. Desde otro aparato, búscalos con el código que te dimos al comprar.</p>
       <form className="find-order" onSubmit={find}>
         <input className="input" placeholder="Código de seguimiento" value={code} onChange={e => setCode(e.target.value)} aria-label="Código de seguimiento" />
         <button className="btn btn-primary" type="submit">Buscar</button>
@@ -38,6 +39,7 @@ export function MyOrders() {
                   <strong>Pedido #{o.num}</strong>
                   <span className="faint small">{fmtDateTime(o.createdAt)} · {o.lines.length} {o.lines.length === 1 ? 'producto' : 'productos'}</span>
                 </div>
+                {(o.customerUnread ?? 0) > 0 && <span className="my-unread">{o.customerUnread === 1 ? '1 mensaje' : `${o.customerUnread} mensajes`}</span>}
                 <span className={`badge badge-${o.status}`}>{STATUS_LABEL[o.status]}</span>
                 <strong className="num">{money(o.total)}</strong>
                 <Icon name="right" size={18} />

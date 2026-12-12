@@ -109,6 +109,7 @@ export function defaultSettings(): Settings {
     sellWithoutStock: false,
     policies: '',
     billingEnabled: false,
+    codEnabled: true,
   }
 }
 
@@ -201,13 +202,22 @@ export function seedOrders(now = new Date(), startNum = 1001): Order[] {
         subtotal,
         delivery: zone.fee,
         total: subtotal + zone.fee,
-        payment: { method: pick(['tarjeta', 'pse', 'nequi'] as const), status: 'aprobado', reference: `DEMO${num}`, paidAt: created.toISOString() },
+        // De hoy, el que está en preparación es contra entrega y todavía no se ha cobrado.
+        payment: back === 0 && k === 1
+          ? { method: 'contraentrega', status: 'pendiente', reference: `DEMO${num}`, cashMethod: null }
+          : { method: 'wompi', status: 'aprobado', reference: `DEMO${num}`, paidAt: created.toISOString(), cashMethod: null },
         status,
-        courierId: status === 'enviado' || status === 'entregado' ? pick(SEED_COURIERS).id : null,
+        courierId: null,
         history: steps.map((s, i) => ({ status: s, at: new Date(created.getTime() + i * 25 * 60000).toISOString() })),
         billing: null,
         invoice: { status: 'no_aplica', number: null, at: null },
         stockApplied: false,
+        deliveryToken: `demo${num}`.padEnd(40, '0'),
+        ownerUnread: back === 0 && k === 0 ? 1 : 0,
+        customerUnread: 0,
+        messages: back === 0 && k === 0
+          ? [{ id: `m${num}`, sender: 'cliente', body: 'Hola, ¿me pueden confirmar si el pedido llega antes de las 2?', at: new Date(created.getTime() + 5 * 60000).toISOString() }]
+          : [],
       })
       num++
     }
