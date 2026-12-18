@@ -133,21 +133,11 @@ api/correo.ts         correos al cliente con Resend
 tests/                pruebas de la lógica del negocio
 ```
 
-## Cambios de la base de datos sin tocar Supabase
+## Cambios de la base de datos
 
-Cada vez que llega a `main` un cambio en `supabase/schema.sql` o un archivo nuevo en `supabase/una-vez/`,
-la acción de GitHub **Base de datos** lo aplica sola en Supabase con `scripts/aplicar-base-de-datos.sh`:
-
-1. Ejecuta `supabase/schema.sql`, que se puede repetir sin borrar nada, en una sola transacción.
-2. Ejecuta una sola vez cada archivo de `supabase/una-vez/` y lo anota en `private.scripts_aplicados`.
-
-Si algo falla, no queda nada a medias. Para que funcione hay que guardar una vez en GitHub, en
-Settings, Secrets and variables, Actions, el secreto `SUPABASE_DB_URL` con la cadena de conexión
-del Session pooler de Supabase, con la contraseña de la base de datos. Sin ese secreto la acción
-avisa y no hace nada. Quien pueda escribir en este repositorio puede cambiar la base de datos.
-
-Como Vercel publica al mismo tiempo, un cambio de código que necesite columnas nuevas puede quedar
-unos segundos antes que la base. Para esos casos conviene subir primero el cambio de la base y después el código.
+Se aplican a mano: cuando cambia `supabase/schema.sql`, se copia todo el archivo en el SQL Editor
+de Supabase y se ejecuta. Se puede repetir sin borrar nada. Un cambio de código que necesite
+columnas nuevas se publica después de ejecutar el SQL.
 
 ## Recetas
 
