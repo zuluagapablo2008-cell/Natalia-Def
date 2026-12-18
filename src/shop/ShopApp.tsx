@@ -15,10 +15,12 @@ import { MyOrders } from './pages/MyOrders.tsx'
 import { OrderPage } from './pages/OrderPage.tsx'
 import { Policies } from './pages/Policies.tsx'
 import { ProductPage } from './pages/ProductPage.tsx'
+import { RecipePage, Recipes } from './pages/Recipes.tsx'
+import { sellable } from '../domain/pricing.ts'
 
 function Header() {
   const cart = useCart()
-  const { categories } = useCatalog()
+  const catalog = useCatalog()
   const snap = useSnapshot()
   const store = useStore()
   const mine = myOrders()
@@ -45,7 +47,10 @@ function Header() {
     setSearching(false)
   }
 
-  const sorted = categories.slice().sort((a, b) => a.position - b.position)
+  // Solo las categorías que ya tienen productos. Pollo o cerdo aparecen cuando la dueña les agregue uno.
+  const sorted = catalog.categories
+    .filter(c => catalog.products.some(p => p.categoryId === c.id && sellable(p, catalog)))
+    .sort((a, b) => a.position - b.position)
 
   return (
     <header className="hdr">
@@ -54,6 +59,7 @@ function Header() {
         <nav className="hdr-nav" aria-label="Categorías">
           <NavLink to="/tienda" end>Todo</NavLink>
           {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
+          <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         </nav>
         <div className="hdr-actions">
           <button className="icon-btn" aria-label="Buscar" onClick={() => setSearching(s => !s)}><Icon name="search" /></button>
@@ -76,6 +82,7 @@ function Header() {
       )}
       <nav className="hdr-chips" aria-label="Categorías">
         <NavLink to="/tienda" end>Todo</NavLink>
+        <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
       </nav>
     </header>
@@ -112,6 +119,7 @@ function Footer() {
         <div>
           <h4>Tienda</h4>
           <Link to="/tienda">Todos los productos</Link>
+          <Link to="/recetas">Recetas</Link>
           <Link to="/mis-pedidos">Mis pedidos</Link>
           {settings.policies && <Link to="/politicas">Envíos y devoluciones</Link>}
         </div>
@@ -164,6 +172,8 @@ export function ShopApp() {
           <Route path="/pedido/:code" element={<OrderPage />} />
           <Route path="/mis-pedidos" element={<MyOrders />} />
           <Route path="/politicas" element={<Policies />} />
+          <Route path="/recetas" element={<Recipes />} />
+          <Route path="/recetas/:slug" element={<RecipePage />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
         )}

@@ -396,7 +396,10 @@ begin
       end if;
     end if;
 
-    price := (pres ->> 'price')::int;
+    price := coalesce((pres ->> 'price')::int, 0);
+    if price <= 0 then
+      raise exception '% % todavía no tiene precio. Quítalo del carrito para continuar.', prod.name, pres ->> 'label';
+    end if;
     cost := coalesce((select (pc.costs ->> (pres ->> 'id'))::int from public.product_costs pc where pc.product_id = prod.id), 0);
     v_lines := v_lines || jsonb_build_array(jsonb_build_object(
       'productId', prod.id, 'presentationId', pres ->> 'id', 'name', prod.name, 'presentation', pres ->> 'label',

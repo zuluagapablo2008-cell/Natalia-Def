@@ -9,7 +9,17 @@ export interface CartItem {
 
 export const MAX_QTY = 50
 
-export const fromPrice = (p: Product) => Math.min(...p.presentations.map(x => x.price))
+/** Presentación con precio. Sin precio se muestra en la tienda, pero no se puede comprar. */
+export const hasPrice = (x: { price: number }) => x.price > 0
+
+/** Algún tamaño del producto ya tiene precio. */
+export const isPriced = (p: Product) => p.presentations.some(hasPrice)
+
+/** El menor precio entre los tamaños que ya tienen precio. 0 si ninguno lo tiene. */
+export function fromPrice(p: Product) {
+  const prices = p.presentations.filter(hasPrice).map(x => x.price)
+  return prices.length ? Math.min(...prices) : 0
+}
 
 /** Producto que el cliente puede comprar: encendido, con categoría y con al menos una presentación. */
 export function sellable(p: Product, catalog: Pick<Catalog, 'categories'>) {
@@ -28,7 +38,7 @@ export function priceLines(items: CartItem[], catalog: Pick<Catalog, 'products' 
     const product = catalog.products.find(p => p.id === it.productId)
     const pres = product?.presentations.find(x => x.id === it.presentationId)
     const qty = Math.floor(it.qty)
-    if (!product || !pres || !sellable(product, catalog) || qty < 1 || soldOut.has(stockKey(product.id, pres.id))) {
+    if (!product || !pres || !sellable(product, catalog) || !hasPrice(pres) || qty < 1 || soldOut.has(stockKey(product.id, pres.id))) {
       missing.push(it)
       continue
     }

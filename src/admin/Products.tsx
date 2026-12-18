@@ -152,7 +152,7 @@ export function Products() {
                         <strong>{p.name} {p.featured && <Icon name="star" size={14} className="prow-star" />}</strong>
                         <span className="faint small">{c?.name ?? 'Sin categoría'} · {p.presentations.map(x => x.label).join(', ')}</span>
                       </div>
-                      <span className="prow-price num">{p.presentations.length > 1 ? 'Desde ' : ''}{money(fromPrice(p))}</span>
+                      <span className="prow-price num">{fromPrice(p) > 0 ? `${p.presentations.length > 1 ? 'Desde ' : ''}${money(fromPrice(p))}` : 'Sin precio'}</span>
                     </button>
                     <div className="prow-toggle">
                       <span className="faint small">{p.active ? 'Visible' : 'Apagado'}</span>

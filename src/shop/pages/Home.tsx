@@ -3,7 +3,11 @@ import { useCatalog } from '../../data/hooks.tsx'
 import { sellable } from '../../domain/pricing.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
+import { RECIPES } from '../../domain/recipes.ts'
 import { ProductCard } from '../ProductCard.tsx'
+import { RecipeCard } from './Recipes.tsx'
+
+const HOME_RECIPES = ['camarones-al-ajillo', 'salmon-teriyaki', 'poke-de-salmon']
 
 export function Home() {
   const catalog = useCatalog()
@@ -11,7 +15,8 @@ export function Home() {
   const featured = live.filter(p => p.featured)
   // Siempre 8 para llenar dos filas: primero los destacados y después el resto.
   const shown = [...featured, ...live.filter(p => !p.featured)].slice(0, 8)
-  const cats = catalog.categories.slice().sort((a, b) => a.position - b.position)
+  const cats = catalog.categories.filter(c => live.some(p => p.categoryId === c.id)).sort((a, b) => a.position - b.position)
+  const ideas = RECIPES.filter(r => HOME_RECIPES.includes(r.slug))
   const { settings } = catalog
   const hero = live.find(p => p.id === settings.heroProductId) ?? live.find(p => p.featured) ?? live[0]
 
@@ -72,6 +77,16 @@ export function Home() {
         </div>
         <div className="pgrid">
           {shown.map(p => <ProductCard key={p.id} product={p} />)}
+        </div>
+      </section>
+
+      <section className="wrap section">
+        <div className="sec-head">
+          <h2 className="display h-sec">Ideas para cocinar</h2>
+          <Link to="/recetas" className="link">Ver recetas</Link>
+        </div>
+        <div className="rgrid">
+          {ideas.map(r => <RecipeCard key={r.slug} recipe={r} />)}
         </div>
       </section>
 

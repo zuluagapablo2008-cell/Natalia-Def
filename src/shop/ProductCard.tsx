@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
 import { isSoldOut } from '../domain/inventory.ts'
-import { fromPrice } from '../domain/pricing.ts'
+import { fromPrice, isPriced } from '../domain/pricing.ts'
 import { money } from '../domain/util.ts'
 import type { Product } from '../domain/types.ts'
 import { Icon } from '../ui/Icon.tsx'
@@ -17,6 +17,8 @@ export function ProductCard({ product }: { product: Product }) {
   const allOut = available.length === 0
   const single = product.presentations.length === 1
   const price = fromPrice(product)
+  const priced = isPriced(product)
+  const many = product.presentations.filter(p => p.price > 0).length > 1
 
   return (
     <article className="pcard">
@@ -28,11 +30,17 @@ export function ProductCard({ product }: { product: Product }) {
         <Link to={`/producto/${product.slug}`} className="pcard-name">{product.name}</Link>
         <div className="pcard-pres">{product.presentations.map(p => p.label).join(' · ')}</div>
         <div className="pcard-foot">
-          <div className="pcard-price num">
-            {!single && <small>Desde</small>}
-            {money(price)}
-          </div>
-          {allOut ? (
+          {priced ? (
+            <div className="pcard-price num">
+              {many && <small>Desde</small>}
+              {money(price)}
+            </div>
+          ) : <div className="pcard-price pcard-soon">Precio por confirmar</div>}
+          {!priced ? (
+            <Link className="pcard-add pcard-add-soft" to={`/producto/${product.slug}`} aria-label={`Ver ${product.name}`}>
+              <Icon name="right" size={20} />
+            </Link>
+          ) : allOut ? (
             <span className="pcard-soldout">Agotado</span>
           ) : single ? (
             <button className="pcard-add" aria-label={`Agregar ${product.name} al carrito`}

@@ -14,6 +14,9 @@ Tiene dos partes en el mismo proyecto:
   Ahí se ve la dirección, lo que lleva y cuánto cobrar si es contra entrega, y se marca cuando sale y cuando entrega.
   El enlace se puede cambiar desde el pedido y deja de servir un día después de entregado.
 
+- **Recetas** en `/recetas`: ideas paso a paso con los productos de la tienda, que se agregan al carrito
+  desde la receta. Están en `src/domain/recipes.ts`; para agregar o cambiar una, se edita ese archivo.
+
 ## Estado
 
 Es una **plantilla funcional en modo demostración**. Todo se puede usar de punta a punta,
@@ -70,6 +73,11 @@ Qué queda protegido:
 - El inventario solo lo ve la dueña. Se descuenta al aprobarse el pago, vuelve si el pedido se cancela,
   y cada entrada, conteo, venta y devolución queda anotada. La tienda solo sabe qué está agotado.
 - Mientras no esté Wompi, los pagos de prueba se aprueban sin cobrar. Se apagan al conectar Wompi.
+
+**Catálogo real.** `supabase/catalogo-real.sql` borra los productos de ejemplo y carga las categorías y los productos
+reales sin precio. Se genera con `node scripts/catalogo-real.ts` desde `src/domain/catalogoReal.ts`.
+Un producto sin precio sale en la tienda como "Precio por confirmar" y no se puede comprar hasta que la dueña
+le ponga precio en el panel. Las categorías sin productos no aparecen arriba en la tienda.
 
 **Cuando el esquema cambia**, se vuelve a ejecutar completo `supabase/schema.sql` en el SQL Editor,
 antes de publicar el código nuevo. Agrega lo que falta sin borrar datos.

@@ -3,12 +3,14 @@ import { Link, useParams } from 'react-router-dom'
 import { useCart } from '../../data/cart.tsx'
 import { useCatalog } from '../../data/hooks.tsx'
 import { isSoldOut } from '../../domain/inventory.ts'
-import { sellable } from '../../domain/pricing.ts'
+import { hasPrice, sellable } from '../../domain/pricing.ts'
 import { money } from '../../domain/util.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Empty, Stepper } from '../../ui/kit.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
+import { recipesWith } from '../../domain/recipes.ts'
 import { ProductCard } from '../ProductCard.tsx'
+import { RecipeCard } from './Recipes.tsx'
 
 export function ProductPage() {
   const catalog = useCatalog()
@@ -31,10 +33,12 @@ export function ProductPage() {
   const out = (id: string) => isSoldOut(catalog, product.id, id)
   const pres = product.presentations.find(p => p.id === presId) ?? product.presentations.find(p => !out(p.id)) ?? product.presentations[0]
   const presOut = out(pres.id)
-  const canAdd = catalog.settings.open && !presOut
+  const priced = hasPrice(pres)
+  const canAdd = catalog.settings.open && !presOut && priced
   const category = catalog.categories.find(c => c.id === product.categoryId)
   const related = catalog.products.filter(p => p.id !== product.id && p.categoryId === product.categoryId && sellable(p, catalog)).slice(0, 4)
   const photos = Math.max(1, product.images.length)
+  const recipes = recipesWith(product.id).slice(0, 3)
 
   const add = () => {
     cart.add(product.id, pres.id, qty)
@@ -65,7 +69,7 @@ export function ProductPage() {
         <div className="pd-info">
           {category && <span className="eyebrow">{category.name}</span>}
           <h1 className="display pd-title">{product.name}</h1>
-          <div className="pd-price num">{money(pres.price)}</div>
+          {priced ? <div className="pd-price num">{money(pres.price)}</div> : <div className="pd-price pd-soon">Precio por confirmar</div>}
           <p className="pd-desc">{product.description}</p>
 
           {product.presentations.length > 1 && (
@@ -75,7 +79,7 @@ export function ProductPage() {
                 {product.presentations.map(p => (
                   <button key={p.id} role="radio" aria-checked={p.id === pres.id} className={`pres ${p.id === pres.id ? 'on' : ''} ${out(p.id) ? 'is-out' : ''}`} onClick={() => setPresId(p.id)}>
                     <strong>{p.label}</strong>
-                    <span className="num">{out(p.id) ? 'Agotado' : money(p.price)}</span>
+                    <span className="num">{out(p.id) ? 'Agotado' : hasPrice(p) ? money(p.price) : 'Por confirmar'}</span>
                   </button>
                 ))}
               </div>
@@ -85,10 +89,11 @@ export function ProductPage() {
           <div className="pd-buy">
             <Stepper value={qty} onChange={v => setQty(Math.max(1, v))} />
             <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
-              {presOut ? 'Agotado' : <><Icon name="cart" size={19} /> Agregar · <span className="num">{money(pres.price * qty)}</span></>}
+              {presOut ? 'Agotado' : !priced ? 'Muy pronto' : <><Icon name="cart" size={19} /> Agregar · <span className="num">{money(pres.price * qty)}</span></>}
             </button>
           </div>
           {presOut && <p className="pd-out">Esta presentación se agotó. Escríbenos por WhatsApp para saber cuándo vuelve.</p>}
+          {!presOut && !priced && <p className="pd-note">Estamos confirmando el precio. Escríbenos por WhatsApp y te lo damos de una vez.</p>}
           {!catalog.settings.open && <p className="faint">La tienda no está recibiendo pedidos en este momento.</p>}
 
           <ul className="pd-perks">
@@ -98,6 +103,13 @@ export function ProductPage() {
           </ul>
         </div>
       </div>
+
+      {recipes.length > 0 && (
+        <section className="section">
+          <div className="sec-head"><h2 className="display h-sec">Recetas con este producto</h2><Link to="/recetas" className="link">Ver recetas</Link></div>
+          <div className="rgrid">{recipes.map(r => <RecipeCard key={r.slug} recipe={r} />)}</div>
+        </section>
+      )}
 
       {related.length > 0 && (
         <section className="section">
@@ -109,9 +121,9 @@ export function ProductPage() {
       <div className="pd-sticky">
         <div>
           <span className="faint small">{pres.label}</span>
-          <strong className="num">{money(pres.price * qty)}</strong>
+          <strong className="num">{priced ? money(pres.price * qty) : 'Por confirmar'}</strong>
         </div>
-        <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{presOut ? 'Agotado' : 'Agregar al carrito'}</button>
+        <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{presOut ? 'Agotado' : !priced ? 'Muy pronto' : 'Agregar al carrito'}</button>
       </div>
     </div>
   )

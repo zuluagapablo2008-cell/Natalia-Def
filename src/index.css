@@ -183,8 +183,9 @@ p { margin: 0; }
 }
 
 .logo { display: inline-flex; align-items: center; gap: 10px; }
-.logo-word { font-family: var(--font-display); font-size: 25px; font-weight: 700; letter-spacing: -0.02em; color: var(--brand); }
+.logo-word { white-space: nowrap; font-family: var(--font-display); font-size: 25px; font-weight: 700; letter-spacing: -0.02em; color: var(--brand); }
 .logo-light .logo-word { color: var(--brand-ink); }
+@media (max-width: 420px) { .logo-word { font-size: 21px; } }
 
 .sum-totals { margin: 0; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .sum-totals div { display: flex; justify-content: space-between; gap: 12px; }

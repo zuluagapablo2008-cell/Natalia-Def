@@ -9,7 +9,15 @@ const TONES: Record<string, [string, string]> = {
   mariscos: ['#FCE8D5', '#F4C59B'],
   'sushi-en-casa': ['#DDEDEA', '#A9D2CB'],
   despensa: ['#EDE7DD', '#D5C7AE'],
+  apanados: ['#FBEBCB', '#F2CF8C'],
+  gyozas: ['#E6EFE2', '#BFD8B5'],
+  acompanantes: ['#FBEFC9', '#F0D88A'],
+  pollo: ['#FBE6CF', '#EFC199'],
+  cerdo: ['#F8E0DC', '#E9B7AE'],
 }
+
+/** Ilustración que usa cada categoría nueva mientras no tenga fotos. */
+const ART: Record<string, string> = { apanados: 'pescados', gyozas: 'sushi-en-casa', acompanantes: 'despensa', pollo: 'despensa', cerdo: 'despensa' }
 
 function Art({ kind }: { kind: string }) {
   const ink = '#0E3B43'
@@ -67,7 +75,7 @@ export function ProductImage({ product, index = 0, className = '' }: { product: 
   return (
     <div className={`pimg pimg-art ${className}`} style={{ background: `radial-gradient(120% 90% at 30% 20%, ${a}, ${b})` }} role="img" aria-label={product.name}>
       <svg viewBox="0 0 240 200" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-        <Art kind={product.categoryId} />
+        <Art kind={ART[product.categoryId] ?? product.categoryId} />
       </svg>
     </div>
   )

@@ -520,6 +520,25 @@ exception when others then
   raise notice 'ok: no vende productos apagados';
 end $$;
 
+-- Un producto sin precio se ve, pero no se puede comprar
+reset role;
+insert into public.products (id, name, slug, category_id, presentations)
+  values ('sin-precio', 'Producto sin precio', 'sin-precio', 'pescados', '[{"id":"1kg","label":"1 kilo","price":0}]');
+set role anon;
+do $$
+declare n int;
+begin
+  select count(*) into n from public.products where id = 'sin-precio';
+  if n <> 1 then raise exception 'FALLA: el cliente no ve el producto sin precio'; end if;
+  perform public.place_order('{"customer":{"name":"Ana","phone":"3001234567","email":"ana@correo.co"},"zoneId":"poblado","address":"Calle 1","notes":"",
+                  "items":[{"productId":"sin-precio","presentationId":"1kg","qty":1},{"productId":"salmon-filete","presentationId":"1kg","qty":1}]}', 'pse');
+  raise exception 'FALLA: vendió un producto sin precio';
+exception when others then
+  if sqlerrm like 'FALLA%' then raise; end if;
+  if position('todavía no tiene precio' in sqlerrm) = 0 then raise exception 'FALLA: sin precio dio "%"', sqlerrm; end if;
+  raise notice 'ok: muestra los productos sin precio pero no los vende';
+end $$;
+
 -- Con los pagos de prueba apagados nadie aprueba sin pagar
 reset role;
 update public.settings set demo_payments = false where id = 1;
