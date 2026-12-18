@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { EXAMPLE_PRODUCT_IDS, REAL_CATEGORIES, REAL_PRODUCTS } from '../src/domain/catalogoReal.ts'
 import { fromPrice, isPriced, priceLines } from '../src/domain/pricing.ts'
+import { RECIPE_EXTRAS } from '../src/domain/recipeExtras.ts'
 import { RECIPE_TAGS, RECIPES, recipesWith } from '../src/domain/recipes.ts'
 import { seedCatalog } from '../src/domain/seed.ts'
 
@@ -19,6 +20,19 @@ test('cada receta usa productos que existen en el catálogo real y está complet
   }
   assert.ok(RECIPES.length >= 15)
   assert.ok(RECIPE_TAGS.every(t => RECIPES.some(r => r.tag === t)), 'hay un tipo sin recetas')
+})
+
+test('cada receta trae su explicación completa', () => {
+  const slugs = new Set(RECIPES.map(r => r.slug))
+  for (const k of Object.keys(RECIPE_EXTRAS)) assert.ok(slugs.has(k), `explicación sin receta: ${k}`)
+  for (const r of RECIPES) {
+    assert.equal(r.stepTitles.length, r.steps.length, `${r.slug} tiene ${r.steps.length} pasos y ${r.stepTitles.length} títulos`)
+    assert.ok(r.intro.length > 150, `${r.slug} necesita una introducción más larga`)
+    assert.ok(r.tools.length >= 2 && r.before.length >= 1 && r.tips.length >= 2, `${r.slug} está incompleta`)
+    assert.ok(r.doneWhen && r.serveWith && r.storage, `${r.slug} está incompleta`)
+    const text = [r.intro, r.doneWhen, r.serveWith, r.storage, ...r.tools, ...r.before, ...r.stepTitles, ...r.tips].join(' ')
+    assert.doesNotMatch(text, /[;()/]/, `${r.slug} usa punto y coma, paréntesis o barras`)
+  }
 })
 
 test('las recetas de un producto empiezan por las que lo tienen de principal', () => {

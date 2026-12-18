@@ -702,6 +702,14 @@ revoke all on private.notify_config from public, anon, authenticated;
 -- Sin reglas de acceso: nadie la lee desde la tienda. Solo la usa la función de abajo, que es de la base de datos.
 alter table private.notify_config enable row level security;
 
+-- Archivos de supabase/una-vez/ que ya se ejecutaron. Lo llena scripts/aplicar-base-de-datos.sh.
+create table if not exists private.scripts_aplicados (
+  nombre      text primary key,
+  aplicado_en timestamptz not null default now()
+);
+revoke all on private.scripts_aplicados from public, anon, authenticated;
+alter table private.scripts_aplicados enable row level security;
+
 create or replace function public._orders_notify() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare cfg private.notify_config; v_kind text;

@@ -1,7 +1,10 @@
 /**
  * Recetas de la tienda. Cada una usa productos de G&O Market, enlazados por su id
- * de src/domain/catalogoReal.ts, más ingredientes de la casa.
+ * de src/domain/catalogoReal.ts, más ingredientes de la casa. La parte explicativa
+ * de cada una está en recipeExtras.ts.
  */
+
+import { RECIPE_EXTRAS, type RecipeExtra } from './recipeExtras.ts'
 
 export type RecipeTag = 'Mariscos' | 'Pescados' | 'Bowls y ensaladas' | 'Para picar'
 
@@ -17,7 +20,7 @@ export interface RecipeProduct {
   optional?: boolean
 }
 
-export interface Recipe {
+interface RecipeBase {
   slug: string
   title: string
   summary: string
@@ -33,7 +36,9 @@ export interface Recipe {
 
 const CRUDO = 'Si vas a comerlo crudo, pregunta en la tienda si el lote es apto para consumo crudo y mantenlo siempre en frío. Si prefieres no arriesgar, sella los cubos 30 segundos en una sartén muy caliente antes de servir.'
 
-export const RECIPES: Recipe[] = [
+export type Recipe = RecipeBase & RecipeExtra
+
+const BASE: RecipeBase[] = [
   {
     slug: 'ceviche-de-camaron',
     title: 'Ceviche de camarón',
@@ -460,6 +465,12 @@ export const RECIPES: Recipe[] = [
     tip: 'Sin freidora de aire: fríe todo en aceite a 175 grados hasta que esté dorado, en tandas pequeñas.',
   },
 ]
+
+export const RECIPES: Recipe[] = BASE.map(r => {
+  const extra = RECIPE_EXTRAS[r.slug]
+  if (!extra) throw new Error(`Falta la explicación de la receta ${r.slug}`)
+  return { ...r, ...extra }
+})
 
 /** Recetas que usan un producto, primero las que lo tienen como ingrediente principal. */
 export function recipesWith(productId: string) {

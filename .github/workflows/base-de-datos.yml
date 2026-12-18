@@ -1,0 +1,42 @@
+# Cuando cambia la base de datos en main, la aplica sola en Supabase.
+# Necesita el secreto SUPABASE_DB_URL en GitHub: Settings, Secrets and variables, Actions.
+name: Base de datos
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - supabase/schema.sql
+      - supabase/una-vez/**
+      - scripts/aplicar-base-de-datos.sh
+  workflow_dispatch:
+
+concurrency:
+  group: base-de-datos
+  cancel-in-progress: false
+
+jobs:
+  aplicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar la conexión
+        id: conexion
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::warning::Falta el secreto SUPABASE_DB_URL en GitHub. No se aplicó nada en Supabase."
+            echo "lista=no" >> "$GITHUB_OUTPUT"
+          else
+            echo "lista=si" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Instalar psql
+        if: steps.conexion.outputs.lista == 'si'
+        run: command -v psql || (sudo apt-get update && sudo apt-get install -y postgresql-client)
+      - name: Aplicar en Supabase
+        if: steps.conexion.outputs.lista == 'si'
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: bash scripts/aplicar-base-de-datos.sh
