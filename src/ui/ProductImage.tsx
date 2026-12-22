@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Product } from '../domain/types.ts'
 
 /**
@@ -68,9 +69,19 @@ function Art({ kind }: { kind: string }) {
   }
 }
 
+/** Foto real: mientras llega muestra un brillo que pasa, nunca un hueco en blanco. */
+function Photo({ src, alt, className }: { src: string; alt: string; className: string }) {
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <span className={`pimg-wrap ${loaded ? 'is-loaded' : 'shimmer'} ${className}`}>
+      <img className="pimg" src={src} alt={alt} loading="lazy" onLoad={() => setLoaded(true)} onError={() => setLoaded(true)} />
+    </span>
+  )
+}
+
 export function ProductImage({ product, index = 0, className = '' }: { product: Pick<Product, 'images' | 'categoryId' | 'name'>; index?: number; className?: string }) {
   const src = product.images[index]
-  if (src) return <img className={`pimg ${className}`} src={src} alt={product.name} loading="lazy" />
+  if (src) return <Photo key={src} src={src} alt={product.name} className={className} />
   const [a, b] = TONES[product.categoryId] ?? ['#E7EEF0', '#C2D6DA']
   return (
     <div className={`pimg pimg-art ${className}`} style={{ background: `radial-gradient(120% 90% at 30% 20%, ${a}, ${b})` }} role="img" aria-label={product.name}>

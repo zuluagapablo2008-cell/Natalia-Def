@@ -8,6 +8,7 @@ import { money } from '../../domain/util.ts'
 import type { Billing, Order, PaymentMethod } from '../../domain/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Empty, Field, Sheet, Spinner } from '../../ui/kit.tsx'
+import { finishSend, SendButton, useTween, type SendPhase } from '../../ui/motion.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
 
 /** Las dos formas de pago de la tienda. Wompi ya trae tarjeta, PSE, Nequi y botón Bancolombia. */
@@ -32,6 +33,7 @@ export function Checkout() {
   const [method, setMethod] = useState<PaymentMethod>('wompi')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [phase, setPhase] = useState<SendPhase>('idle')
   const [fail, setFail] = useState('')
   const [pending, setPending] = useState<Order | null>(null)
   const [wantsInvoice, setWantsInvoice] = useState(false)
@@ -43,6 +45,14 @@ export function Checkout() {
   const zone = catalog.zones.find(z => z.id === zoneId)
   const delivery = zone ? deliveryFee(catalog.settings, subtotal, zone) : 0
   const total = subtotal + delivery
+  const shownTotal = useTween(total)
+  const ok = {
+    name: name.trim().length >= 3,
+    phone: phone.replace(/\D/g, '').length >= 7,
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()),
+    zone: !!zoneId,
+    address: address.trim().length >= 5,
+  }
   const freeFrom = catalog.settings.freeDeliveryFrom
   const freeShort = freeFrom > 0 ? Math.max(0, freeFrom - subtotal) : 0
 
@@ -54,6 +64,9 @@ export function Checkout() {
       </div>
     )
   }
+
+  // Apenas el campo queda bien, el error desaparece sin esperar a enviar.
+  const liveErrors = Object.fromEntries(Object.entries(errors).filter(([k]) => !(k in ok && ok[k as keyof typeof ok])))
 
   const validate = () => {
     const e: Record<string, string> = {}
@@ -76,6 +89,8 @@ export function Checkout() {
     setFail('')
     if (!validate()) return
     setBusy(true)
+    setPhase('sending')
+    const startedAt = Date.now()
     try {
       rememberCustomer({ name, phone, email, zoneId, address, notes })
       const order = await store.placeOrder({
@@ -83,6 +98,7 @@ export function Checkout() {
         billing: billingOn && wantsInvoice ? billing : null,
       }, method)
       rememberOrder(order.code)
+      await finishSend(setPhase, startedAt)
       if (method === 'contraentrega') {
         cart.clear()
         nav(`/pedido/${order.code}?nuevo=1`, { replace: true })
@@ -93,7 +109,9 @@ export function Checkout() {
         return
       }
       setPending(order)
+      setPhase('idle')
     } catch (e) {
+      setPhase('idle')
       setFail(e instanceof Error ? e.message : 'Algo salió mal. Intenta de nuevo.')
     } finally {
       setBusy(false)
@@ -124,21 +142,21 @@ export function Checkout() {
           <section className="co-card">
             <h2 className="co-h"><span>1</span> Tus datos</h2>
             <div className="grid-2">
-              <Field label="Nombre completo" error={errors.name}>
+              <Field label="Nombre completo" error={liveErrors.name} ok={ok.name}>
                 <input className="input" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />
               </Field>
-              <Field label="Celular" error={errors.phone} hint="Te escribimos por aquí si hace falta">
+              <Field label="Celular" error={liveErrors.phone} ok={ok.phone} hint="Te escribimos por aquí si hace falta">
                 <input className="input" type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} />
               </Field>
             </div>
-            <Field label="Correo" error={errors.email} hint="Aquí te llega el comprobante de compra y el aviso de entrega">
+            <Field label="Correo" error={liveErrors.email} ok={ok.email} hint="Aquí te llega el comprobante de compra y el aviso de entrega">
               <input className="input" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} />
             </Field>
           </section>
 
           <section className="co-card">
             <h2 className="co-h"><span>2</span> Entrega</h2>
-            <Field label="Zona" error={errors.zone}>
+            <Field label="Zona" error={liveErrors.zone} ok={ok.zone}>
               <select className="select" value={zoneId} onChange={e => setZoneId(e.target.value)}>
                 <option value="">Elige tu zona</option>
                 {catalog.zones.map(z => <option key={z.id} value={z.id}>{z.name} · domicilio {money(z.fee)}</option>)}
@@ -150,7 +168,7 @@ export function Checkout() {
                 {freeShort === 0 ? 'Tu domicilio es gratis.' : <>Te faltan <strong>{money(freeShort)}</strong> para el domicilio gratis.</>}
               </p>
             )}
-            <Field label="Dirección" error={errors.address}>
+            <Field label="Dirección" error={liveErrors.address} ok={ok.address}>
               <input className="input" autoComplete="street-address" placeholder="Calle, número, apartamento" value={address} onChange={e => setAddress(e.target.value)} />
             </Field>
             <Field label="Indicaciones para el domiciliario" hint="Opcional">
@@ -235,12 +253,13 @@ export function Checkout() {
             <dl className="sum-totals">
               <div><dt>Subtotal</dt><dd className="num">{money(subtotal)}</dd></div>
               <div><dt>Domicilio{zone ? ` · ${zone.name}` : ''}</dt><dd className="num">{zone ? (delivery === 0 ? 'Gratis' : money(delivery)) : 'Elige tu zona'}</dd></div>
-              <div className="sum-total"><dt>Total</dt><dd className="num">{money(total)}</dd></div>
+              <div className="sum-total"><dt>Total</dt><dd className="num">{money(shownTotal)}</dd></div>
             </dl>
             {fail && <p className="co-fail"><Icon name="alert" size={17} /> {fail}</p>}
-            <button className="btn btn-accent btn-lg btn-block" type="submit" disabled={busy || !catalog.settings.open}>
-              {busy ? <Spinner /> : method === 'contraentrega' ? <>Hacer pedido · {money(total)}</> : <>Pagar {money(total)}</>}
-            </button>
+            <SendButton phase={phase} className="btn-accent btn-lg btn-block" disabled={busy || !catalog.settings.open}
+              doneLabel={method === 'contraentrega' ? 'Pedido recibido' : 'Listo, vamos a pagar'}>
+              {method === 'contraentrega' ? <>Hacer pedido · {money(total)}</> : <>Pagar {money(total)}</>}
+            </SendButton>
             {!catalog.settings.open && <p className="faint small">La tienda no está recibiendo pedidos en este momento.</p>}
           </div>
         </aside>

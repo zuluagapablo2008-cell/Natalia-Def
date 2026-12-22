@@ -11,6 +11,9 @@
     "build:preview": "vite build -c vite.preview.config.ts"
   },
   "dependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
     "@supabase/supabase-js": "^2.120.0",
     "exceljs": "^4.4.0",
     "react": "^19.2.8",

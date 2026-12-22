@@ -8,9 +8,16 @@ import { money } from '../../domain/util.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Empty, Stepper } from '../../ui/kit.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
+import { HeartButton } from '../../ui/Heart.tsx'
+import { flyToCart, usePassed, useTween } from '../../ui/motion.tsx'
 import { recipesWith } from '../../domain/recipes.ts'
 import { ProductCard } from '../ProductCard.tsx'
 import { RecipeCard } from './Recipes.tsx'
+
+/** Precio que se desliza al nuevo valor cuando cambia la cantidad o la presentación. */
+function TweenMoney({ value }: { value: number }) {
+  return <>{money(useTween(value, 350))}</>
+}
 
 export function ProductPage() {
   const catalog = useCatalog()
@@ -20,6 +27,7 @@ export function ProductPage() {
   const [presId, setPresId] = useState<string | null>(null)
   const [qty, setQty] = useState(1)
   const [img, setImg] = useState(0)
+  const [buyRef, passed] = usePassed<HTMLDivElement>()
 
   if (!product || !sellable(product, catalog)) {
     return (
@@ -42,8 +50,8 @@ export function ProductPage() {
 
   const add = () => {
     cart.add(product.id, pres.id, qty)
-    cart.setOpen(true)
     setQty(1)
+    void flyToCart(document.querySelector('.pd-main')).then(() => cart.setOpen(true))
   }
 
   return (
@@ -68,7 +76,10 @@ export function ProductPage() {
         </div>
         <div className="pd-info">
           {category && <span className="eyebrow">{category.name}</span>}
-          <h1 className="display pd-title">{product.name}</h1>
+          <div className="pd-title-row">
+            <h1 className="display pd-title">{product.name}</h1>
+            <HeartButton productId={product.id} name={product.name} className="pd-heart" />
+          </div>
           {priced ? <div className="pd-price num">{money(pres.price)}</div> : <div className="pd-price pd-soon">Precio por confirmar</div>}
           <p className="pd-desc">{product.description}</p>
 
@@ -86,10 +97,10 @@ export function ProductPage() {
             </div>
           )}
 
-          <div className="pd-buy">
+          <div className="pd-buy" ref={buyRef}>
             <Stepper value={qty} onChange={v => setQty(Math.max(1, v))} />
             <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
-              {presOut ? 'Agotado' : !priced ? 'Muy pronto' : <><Icon name="cart" size={19} /> Agregar · <span className="num">{money(pres.price * qty)}</span></>}
+              {presOut ? 'Agotado' : !priced ? 'Muy pronto' : <><Icon name="cart" size={19} /> Agregar · <span className="num"><TweenMoney value={pres.price * qty} /></span></>}
             </button>
           </div>
           {presOut && <p className="pd-out">Esta presentación se agotó. Escríbenos por WhatsApp para saber cuándo vuelve.</p>}
@@ -118,9 +129,10 @@ export function ProductPage() {
         </section>
       )}
 
-      <div className="pd-sticky">
+      <div className={`pd-sticky ${passed ? 'show' : ''}`} aria-hidden={!passed || undefined}>
+        <div className="pd-sticky-img"><ProductImage product={product} /></div>
         <div>
-          <span className="faint small">{pres.label}</span>
+          <span className="faint small"><span className="pd-sticky-name">{product.name} · </span>{pres.label}</span>
           <strong className="num">{priced ? money(pres.price * qty) : 'Por confirmar'}</strong>
         </div>
         <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{presOut ? 'Agotado' : !priced ? 'Muy pronto' : 'Agregar al carrito'}</button>

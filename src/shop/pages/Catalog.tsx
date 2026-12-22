@@ -53,7 +53,7 @@ export function Catalog() {
         </label>
       </div>
       {list.length ? (
-        <div className="pgrid">{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
+        <div className="pgrid" data-stagger key={`${slug ?? ""}|${q}|${sort}`}>{list.map(p => <ProductCard key={p.id} product={p} />)}</div>
       ) : (
         <Empty icon="search" title="No encontramos productos" text="Prueba con otra palabra o revisa todas las categorías."
           action={<button className="btn btn-primary" onClick={() => setParams({})}>Ver todo</button>} />

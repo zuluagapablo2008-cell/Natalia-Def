@@ -6,6 +6,7 @@ import { ProductImage } from '../../ui/ProductImage.tsx'
 import { RECIPES } from '../../domain/recipes.ts'
 import { ProductCard } from '../ProductCard.tsx'
 import { RecipeCard } from './Recipes.tsx'
+import { CountUp } from '../../ui/motion.tsx'
 
 const HOME_RECIPES = ['camarones-al-ajillo', 'salmon-teriyaki', 'poke-de-salmon']
 
@@ -24,7 +25,7 @@ export function Home() {
     <>
       <section className="hero">
         <div className="wrap hero-grid">
-          <div className="hero-copy">
+          <div className="hero-copy hero-in">
             {settings.tagline && <span className="eyebrow">{settings.tagline}</span>}
             <h1 className="display hero-title">{settings.heroTitle}</h1>
             <p className="hero-text">{settings.heroText}</p>
@@ -38,7 +39,7 @@ export function Home() {
             </ul>
           </div>
           {hero && (
-            <Link to={`/producto/${hero.slug}`} className="hero-visual" aria-label={hero.name}>
+            <Link to={`/producto/${hero.slug}`} className="hero-visual hero-in-2" aria-label={hero.name}>
               <div className="hero-plate"><ProductImage product={hero} /></div>
               <div className="hero-tag">
                 <span className="faint">Más pedido</span>
@@ -49,11 +50,17 @@ export function Home() {
         </div>
       </section>
 
+      <section className="wrap stats" data-stagger>
+        <div className="stat"><strong className="stat-n"><CountUp to={live.length} /></strong><span>productos del mar listos para tu cocina</span></div>
+        <div className="stat"><strong className="stat-n"><CountUp to={RECIPES.length} /></strong><span>recetas paso a paso para inspirarte</span></div>
+        <div className="stat"><strong className="stat-n"><CountUp to={catalog.zones.length} /></strong><span>{catalog.zones.length === 1 ? 'zona' : 'zonas'} con domicilio en frío</span></div>
+      </section>
+
       <section className="wrap section">
-        <div className="sec-head">
-          <h2 className="display h-sec">Compra por categoría</h2>
+        <div className="sec-head" data-reveal>
+          <h2 className="display h-sec">Compra por <em>categoría</em></h2>
         </div>
-        <div className="cat-grid">
+        <div className="cat-grid" data-stagger>
           {cats.map(c => {
             const sample = live.find(p => p.categoryId === c.id)
             const n = live.filter(p => p.categoryId === c.id).length
@@ -71,31 +78,31 @@ export function Home() {
       </section>
 
       <section className="wrap section">
-        <div className="sec-head">
-          <h2 className="display h-sec">Los favoritos</h2>
+        <div className="sec-head" data-reveal>
+          <h2 className="display h-sec">Los más <em>pedidos</em></h2>
           <Link to="/tienda" className="link">Ver todo</Link>
         </div>
-        <div className="pgrid">
+        <div className="pgrid" data-stagger>
           {shown.map(p => <ProductCard key={p.id} product={p} />)}
         </div>
       </section>
 
       <section className="wrap section">
-        <div className="sec-head">
-          <h2 className="display h-sec">Ideas para cocinar</h2>
+        <div className="sec-head" data-reveal>
+          <h2 className="display h-sec">Ideas para <em>cocinar</em></h2>
           <Link to="/recetas" className="link">Ver recetas</Link>
         </div>
-        <div className="rgrid">
+        <div className="rgrid" data-stagger>
           {ideas.map(r => <RecipeCard key={r.slug} recipe={r} />)}
         </div>
       </section>
 
       <section className="steps-band">
         <div className="wrap">
-          <h2 className="display h-sec">Así de fácil</h2>
-          <ol className="steps">
+          <h2 className="display h-sec" data-reveal>Así de <em>fácil</em></h2>
+          <ol className="steps" data-stagger>
             <li><span className="step-n">1</span><strong>Elige tus productos</strong><p>Escoge el corte y la presentación que necesitas.</p></li>
-            <li><span className="step-n">2</span><strong>Paga en línea</strong><p>Con tarjeta, PSE o Nequi a través de Wompi.</p></li>
+            <li><span className="step-n">2</span><strong>Paga como prefieras</strong><p>En línea con tarjeta, PSE o Nequi, o al recibir.</p></li>
             <li><span className="step-n">3</span><strong>Recíbelo en frío</strong><p>Lo llevamos a tu puerta y sigues tu pedido en tiempo real.</p></li>
           </ol>
         </div>

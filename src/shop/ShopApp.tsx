@@ -5,8 +5,10 @@ import { myOrders, useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
 import { useSnapshot, useStore } from '../data/hooks.tsx'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
-import { Spinner } from '../ui/kit.tsx'
 import { Logo } from '../ui/Logo.tsx'
+import { useGlider, useScrollReveal } from '../ui/motion.tsx'
+import { useFavorites } from '../data/favorites.tsx'
+import { Favorites } from './pages/Favorites.tsx'
 import { CartDrawer } from './CartDrawer.tsx'
 import { Catalog } from './pages/Catalog.tsx'
 import { Checkout } from './pages/Checkout.tsx'
@@ -29,6 +31,10 @@ function Header() {
   useEffect(() => { mineKey.split(',').filter(Boolean).slice(0, 8).forEach(c => { void store.loadOrder(c) }) }, [store, mineKey])
   const attention = snap.orders.some(o => mine.includes(o.code) && (o.customerUnread ?? 0) > 0)
   const nav = useNavigate()
+  const { pathname } = useLocation()
+  const navRef = useGlider<HTMLElement>(pathname)
+  const chipsRef = useGlider<HTMLElement>(pathname)
+  const fav = useFavorites()
   const [searching, setSearching] = useState(false)
   const [q, setQ] = useState('')
   const [bump, setBump] = useState(false)
@@ -56,13 +62,17 @@ function Header() {
     <header className="hdr">
       <div className="hdr-row wrap">
         <Link to="/" aria-label="Inicio"><Logo /></Link>
-        <nav className="hdr-nav" aria-label="Categorías">
+        <nav className="hdr-nav glider" ref={navRef} aria-label="Categorías">
           <NavLink to="/tienda" end>Todo</NavLink>
           {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
           <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         </nav>
         <div className="hdr-actions">
           <button className="icon-btn" aria-label="Buscar" onClick={() => setSearching(s => !s)}><Icon name="search" /></button>
+          <Link to="/favoritos" className="icon-btn hdr-fav" aria-label={`Favoritos, ${fav.ids.length}`}>
+            <Icon name="heart" />
+            {fav.ids.length > 0 && <span className="hdr-fav-n">{fav.ids.length}</span>}
+          </Link>
           <Link to="/mis-pedidos" className="hdr-orders" aria-label={attention ? 'Tus pedidos, hay novedades' : 'Tus pedidos'}>
             <Icon name="box" /> <span>Tus pedidos</span>
             {attention && <span className="hdr-orders-dot" />}
@@ -80,7 +90,7 @@ function Header() {
           <button type="submit" className="btn btn-primary btn-sm">Buscar</button>
         </form>
       )}
-      <nav className="hdr-chips" aria-label="Categorías">
+      <nav className="hdr-chips glider" ref={chipsRef} aria-label="Categorías">
         <NavLink to="/tienda" end>Todo</NavLink>
         <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
@@ -121,6 +131,7 @@ function Footer() {
           <Link to="/tienda">Todos los productos</Link>
           <Link to="/recetas">Recetas</Link>
           <Link to="/mis-pedidos">Mis pedidos</Link>
+          <Link to="/favoritos">Favoritos</Link>
           {settings.policies && <Link to="/politicas">Envíos y devoluciones</Link>}
         </div>
         <div>
@@ -145,7 +156,23 @@ function ScrollTop() {
   return null
 }
 
+/** Mientras llega el catálogo se ve la forma de la página con un brillo que pasa, no una pantalla vacía. */
+function LoadingPage() {
+  return (
+    <div className="wrap page-pad sk-page" aria-label="Cargando la tienda" role="status">
+      <div className="sk-hero">
+        <div className="sk-col"><span className="sk sk-line sk-w40" /><span className="sk sk-title" /><span className="sk sk-title sk-w70" /><span className="sk sk-line sk-w80" /><span className="sk sk-btn" /></div>
+        <span className="sk sk-circle" />
+      </div>
+      <div className="pgrid">
+        {[0, 1, 2, 3].map(i => <div key={i} className="sk-card"><span className="sk sk-img" /><span className="sk sk-line sk-w80" /><span className="sk sk-line sk-w40" /></div>)}
+      </div>
+    </div>
+  )
+}
+
 export function ShopApp() {
+  useScrollReveal()
   const snap = useSnapshot()
   const { settings } = snap.catalog
   const { pathname } = useLocation()
@@ -162,7 +189,8 @@ export function ShopApp() {
       <Header />
       {snap.error && <div className="notice notice-closed">{snap.error}</div>}
       <main className="shop-main">
-        {!snap.ready ? <div className="wrap page-pad center-col"><Spinner /></div> : (
+        {!snap.ready ? <LoadingPage /> : (
+        <div className="page-in" key={pathname}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/tienda" element={<Catalog />} />
@@ -174,8 +202,10 @@ export function ShopApp() {
           <Route path="/politicas" element={<Policies />} />
           <Route path="/recetas" element={<Recipes />} />
           <Route path="/recetas/:slug" element={<RecipePage />} />
+          <Route path="/favoritos" element={<Favorites />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </div>
         )}
       </main>
       <Footer />

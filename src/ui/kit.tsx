@@ -24,11 +24,17 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
   )
 }
 
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
+export function Field({ label, hint, error, ok, children }: { label: string; hint?: string; error?: string; ok?: boolean; children: ReactNode }) {
+  const good = ok && !error
   return (
-    <label className={`field ${error ? 'field-error' : ''}`}>
+    <label className={`field ${error ? 'field-error' : ''} ${good ? 'field-ok' : ''}`}>
       <span className="field-label">{label}</span>
-      {children}
+      {ok === undefined ? children : (
+        <span className="field-ctl">
+          {children}
+          <span className="field-tick" aria-hidden="true"><Icon name="check" size={14} /></span>
+        </span>
+      )}
       {error ? <span className="field-msg">{error}</span> : hint ? <span className="field-hint">{hint}</span> : null}
     </label>
   )

@@ -11,6 +11,7 @@ import { Icon } from '../../ui/Icon.tsx'
 import { Empty } from '../../ui/kit.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
 import { useToast } from '../../ui/toast.tsx'
+import { flyToCart, useGlider, usePassed } from '../../ui/motion.tsx'
 
 /** El producto de la tienda para un ingrediente de la receta, si está a la venta. */
 function shopProduct(catalog: Catalog, id: string): Product | undefined {
@@ -60,15 +61,16 @@ export function Recipes() {
   const [params, setParams] = useSearchParams()
   const tag = params.get('tipo') ?? ''
   const list = tag ? RECIPES.filter(r => r.tag === tag) : RECIPES
+  const tabsRef = useGlider<HTMLDivElement>(tag)
 
   return (
     <div className="wrap page-pad">
       <div className="rc-head">
         <span className="eyebrow">Recetas G&amp;O</span>
-        <h1 className="display h-page">Ideas para cocinar en casa</h1>
+        <h1 className="display h-page">Ideas para cocinar <em>en casa</em></h1>
         <p className="faint">Recetas paso a paso con nuestros productos. Lo que necesitas de la tienda lo agregas al carrito desde la receta.</p>
       </div>
-      <div className="rc-tags" role="tablist" aria-label="Tipo de receta">
+      <div className="rc-tags glider" ref={tabsRef} role="tablist" aria-label="Tipo de receta">
         {['', ...RECIPE_TAGS].map(t => (
           <button key={t || 'todas'} role="tab" aria-selected={tag === t} className={tag === t ? 'on' : ''}
             onClick={() => setParams(t ? { tipo: t } : {})}>
@@ -76,7 +78,7 @@ export function Recipes() {
           </button>
         ))}
       </div>
-      <div className="rgrid">{list.map(r => <RecipeCard key={r.slug} recipe={r} />)}</div>
+      <div className="rgrid" data-stagger key={tag}>{list.map(r => <RecipeCard key={r.slug} recipe={r} />)}</div>
     </div>
   )
 }
@@ -103,7 +105,7 @@ function BuyButton({ item, big }: { item: RecipeProduct; big?: boolean }) {
   }
   return (
     <button className={`btn btn-accent ${big ? '' : 'btn-sm'}`}
-      onClick={() => { cart.add(p.id, pres.id); toast(`${item.name} agregado al carrito`) }}>
+      onClick={e => { void flyToCart(e.currentTarget.parentElement?.querySelector('.rp-img, .rd-cta-img')); cart.add(p.id, pres.id); toast(`${item.name} agregado al carrito`) }}>
       <Icon name="cart" size={big ? 18 : 16} /> {big ? 'Comprar en la tienda' : 'Agregar'}
     </button>
   )
@@ -146,6 +148,7 @@ export function RecipePage() {
   const catalog = useCatalog()
   const cart = useCart()
   const recipe = RECIPES.find(r => r.slug === slug)
+  const [ctaRef, passed] = usePassed<HTMLDivElement>()
 
   if (!recipe) {
     return (
@@ -161,7 +164,7 @@ export function RecipePage() {
     .filter(x => x !== null)
   const addAll = () => {
     ready.forEach(({ p, pres }) => cart.add(p.id, pres.id))
-    cart.setOpen(true)
+    void flyToCart(document.querySelector('.rd-img')).then(() => cart.setOpen(true))
   }
   const addAllLabel = ready.length === 1 ? 'Agregar al carrito' : `Agregar los ${ready.length} al carrito`
   const goToProducts = () => document.getElementById('de-la-tienda')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -183,7 +186,7 @@ export function RecipePage() {
           <h1 className="display pd-title">{recipe.title}</h1>
           <p className="pd-desc">{recipe.summary}</p>
           <Meta recipe={recipe} />
-          <MainProductCta recipe={recipe} />
+          <div ref={ctaRef}><MainProductCta recipe={recipe} /></div>
         </div>
       </header>
 
@@ -229,7 +232,7 @@ export function RecipePage() {
           </div>
 
           <h2 className="rd-h">Preparación paso a paso</h2>
-          <ol className="rd-steps">
+          <ol className="rd-steps" data-stagger>
             {recipe.steps.map((s, i) => (
               <li key={i}>
                 <span className="rd-num">{i + 1}</span>
@@ -271,11 +274,11 @@ export function RecipePage() {
             <h2 className="display h-sec">Más recetas de {recipe.tag.toLowerCase()}</h2>
             <Link to={`/recetas?tipo=${encodeURIComponent(recipe.tag)}`} className="link">Ver todas</Link>
           </div>
-          <div className="rgrid">{more.map(r => <RecipeCard key={r.slug} recipe={r} />)}</div>
+          <div className="rgrid" data-stagger>{more.map(r => <RecipeCard key={r.slug} recipe={r} />)}</div>
         </section>
       )}
 
-      <div className="rd-bar">
+      <div className={`rd-bar ${passed ? 'show' : ''}`}>
         <span className="small"><strong>{recipe.products.length === 1 ? '1 producto' : `${recipe.products.length} productos`}</strong> de la tienda para esta receta</span>
         {ready.length > 0
           ? <button className="btn btn-accent btn-sm" onClick={addAll}><Icon name="cart" size={16} /> Agregar</button>
