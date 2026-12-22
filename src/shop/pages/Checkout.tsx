@@ -7,9 +7,10 @@ import { billingProblem, deliveryFee, DOC_TYPES, priceLines, subtotalOf } from '
 import { money } from '../../domain/util.ts'
 import type { Billing, Order, PaymentMethod } from '../../domain/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Empty, Field, Sheet, Spinner } from '../../ui/kit.tsx'
+import { Empty, Field, Sheet, Spinner, Stepper } from '../../ui/kit.tsx'
 import { finishSend, SendButton, useTween, type SendPhase } from '../../ui/motion.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
+import { FreeDeliveryBar } from '../FreeDeliveryBar.tsx'
 
 /** Las dos formas de pago de la tienda. Wompi ya trae tarjeta, PSE, Nequi y botón Bancolombia. */
 const METHODS: { id: PaymentMethod; label: string; icon: 'card' | 'truck'; text: string }[] = [
@@ -53,8 +54,9 @@ export function Checkout() {
     zone: !!zoneId,
     address: address.trim().length >= 5,
   }
-  const freeFrom = catalog.settings.freeDeliveryFrom
-  const freeShort = freeFrom > 0 ? Math.max(0, freeFrom - subtotal) : 0
+  const done = { datos: ok.name && ok.phone && ok.email, entrega: ok.zone && ok.address }
+  const stepsDone = Number(done.datos) + Number(done.entrega)
+  const count = lines.reduce((n, l) => n + l.qty, 0)
 
   if (!lines.length && !pending) {
     return (
@@ -136,11 +138,18 @@ export function Checkout() {
   return (
     <div className="wrap page-pad">
       <Link to="/tienda" className="back"><Icon name="left" size={18} /> Seguir comprando</Link>
-      <h1 className="display h-page">Finalizar compra</h1>
+      <div className="co-top">
+        <h1 className="display h-page">Finalizar <em>compra</em></h1>
+        <ol className="co-steps" style={{ ['--co-p' as string]: `${stepsDone / 2}` }} aria-label="Pasos de la compra">
+          <li className={done.datos ? 'done' : 'now'}><span>{done.datos ? <Icon name="check" size={14} /> : 1}</span>Tus datos</li>
+          <li className={done.entrega ? 'done' : done.datos ? 'now' : ''}><span>{done.entrega ? <Icon name="check" size={14} /> : 2}</span>Entrega</li>
+          <li className={done.datos && done.entrega ? 'now' : ''}><span>3</span>Pago</li>
+        </ol>
+      </div>
       <form className="co" onSubmit={submit} noValidate>
         <div className="co-main">
-          <section className="co-card">
-            <h2 className="co-h"><span>1</span> Tus datos</h2>
+          <section className={`co-card ${done.datos ? 'co-ok' : ''}`}>
+            <h2 className="co-h"><span>{done.datos ? <Icon name="check" size={15} /> : 1}</span> Tus datos</h2>
             <div className="grid-2">
               <Field label="Nombre completo" error={liveErrors.name} ok={ok.name}>
                 <input className="input" autoComplete="name" value={name} onChange={e => setName(e.target.value)} />
@@ -154,20 +163,14 @@ export function Checkout() {
             </Field>
           </section>
 
-          <section className="co-card">
-            <h2 className="co-h"><span>2</span> Entrega</h2>
+          <section className={`co-card ${done.entrega ? 'co-ok' : ''}`}>
+            <h2 className="co-h"><span>{done.entrega ? <Icon name="check" size={15} /> : 2}</span> Entrega</h2>
             <Field label="Zona" error={liveErrors.zone} ok={ok.zone}>
               <select className="select" value={zoneId} onChange={e => setZoneId(e.target.value)}>
                 <option value="">Elige tu zona</option>
                 {catalog.zones.map(z => <option key={z.id} value={z.id}>{z.name} · domicilio {money(z.fee)}</option>)}
               </select>
             </Field>
-            {freeFrom > 0 && (
-              <p className={`co-free ${freeShort === 0 ? 'on' : ''}`}>
-                <Icon name="truck" size={16} />
-                {freeShort === 0 ? 'Tu domicilio es gratis.' : <>Te faltan <strong>{money(freeShort)}</strong> para el domicilio gratis.</>}
-              </p>
-            )}
             <Field label="Dirección" error={liveErrors.address} ok={ok.address}>
               <input className="input" autoComplete="street-address" placeholder="Calle, número, apartamento" value={address} onChange={e => setAddress(e.target.value)} />
             </Field>
@@ -236,20 +239,28 @@ export function Checkout() {
         </div>
 
         <aside className="co-side">
-          <div className="co-card co-summary">
-            <h2 className="co-h-plain">Tu pedido</h2>
+          <div className="co-summary">
+            <div className="sum-head">
+              <h2 className="display">Tu <em>pedido</em></h2>
+              <span className="sum-count">{count} {count === 1 ? 'producto' : 'productos'}</span>
+            </div>
             <ul className="sum-list">
               {lines.map(l => {
                 const p = catalog.products.find(x => x.id === l.productId)!
                 return (
                   <li key={`${l.productId}:${l.presentationId}`}>
-                    <div className="sum-thumb"><ProductImage product={p} /><span>{l.qty}</span></div>
-                    <div className="sum-name"><strong>{l.name}</strong><span className="faint">{l.presentation}</span></div>
-                    <span className="num">{money(l.qty * l.unit)}</span>
+                    <div className="sum-thumb"><ProductImage product={p} /></div>
+                    <div className="sum-name">
+                      <strong>{l.name}</strong>
+                      <span>{l.presentation}</span>
+                      <Stepper small min={0} value={l.qty} onChange={v => cart.setQty(l.productId, l.presentationId, v)} />
+                    </div>
+                    <span className="num sum-price">{money(l.qty * l.unit)}</span>
                   </li>
                 )
               })}
             </ul>
+            <FreeDeliveryBar subtotal={subtotal} dark />
             <dl className="sum-totals">
               <div><dt>Subtotal</dt><dd className="num">{money(subtotal)}</dd></div>
               <div><dt>Domicilio{zone ? ` · ${zone.name}` : ''}</dt><dd className="num">{zone ? (delivery === 0 ? 'Gratis' : money(delivery)) : 'Elige tu zona'}</dd></div>
@@ -260,7 +271,12 @@ export function Checkout() {
               doneLabel={method === 'contraentrega' ? 'Pedido recibido' : 'Listo, vamos a pagar'}>
               {method === 'contraentrega' ? <>Hacer pedido · {money(total)}</> : <>Pagar {money(total)}</>}
             </SendButton>
-            {!catalog.settings.open && <p className="faint small">La tienda no está recibiendo pedidos en este momento.</p>}
+            {!catalog.settings.open && <p className="sum-closed">La tienda no está recibiendo pedidos en este momento.</p>}
+            <ul className="sum-trust">
+              <li><Icon name="snow" size={15} /> Llega en frío</li>
+              <li><Icon name="shield" size={15} /> Pago seguro</li>
+              <li><Icon name="heart" size={15} /> Hecho con cariño</li>
+            </ul>
           </div>
         </aside>
       </form>
