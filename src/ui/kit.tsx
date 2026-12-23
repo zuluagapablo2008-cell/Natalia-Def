@@ -41,8 +41,8 @@ export function Field({ label, hint, error, ok, children }: { label: string; hin
 }
 
 /** Ventana encima de todo. En celular sube desde abajo. */
-export function Sheet({ open, onClose, title, children, footer, wide, side }: {
-  open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; side?: boolean
+export function Sheet({ open, onClose, title, children, footer, wide, side, className = '' }: {
+  open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean; side?: boolean; className?: string
 }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -57,7 +57,7 @@ export function Sheet({ open, onClose, title, children, footer, wide, side }: {
   if (!open) return null
   return (
     <div className={`sheet-backdrop ${side ? 'is-side' : ''}`} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`sheet ${wide ? 'sheet-wide' : ''} ${side ? 'sheet-side' : ''}`} role="dialog" aria-modal="true" tabIndex={-1} ref={ref}>
+      <div className={`sheet ${wide ? 'sheet-wide' : ''} ${side ? 'sheet-side' : ''} ${className}`} role="dialog" aria-modal="true" tabIndex={-1} ref={ref}>
         <header className="sheet-head">
           <div className="sheet-title">{title}</div>
           <button className="icon-btn" onClick={onClose} aria-label="Cerrar"><Icon name="close" /></button>
