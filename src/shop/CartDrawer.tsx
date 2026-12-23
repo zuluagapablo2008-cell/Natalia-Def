@@ -7,7 +7,6 @@ import { Icon } from '../ui/Icon.tsx'
 import { LogoMark } from '../ui/Logo.tsx'
 import { Sheet, Stepper } from '../ui/kit.tsx'
 import { ProductImage } from '../ui/ProductImage.tsx'
-import { FreeDeliveryBar } from './FreeDeliveryBar.tsx'
 
 export function CartDrawer() {
   const cart = useCart()
@@ -38,15 +37,6 @@ export function CartDrawer() {
       }
       footer={lines.length ? (
         <div className="cart-foot">
-          {catalog.settings.freeDeliveryFrom > 0
-            ? <FreeDeliveryBar subtotal={subtotal} />
-            : (
-              <ul className="cd-perks">
-                <li><Icon name="snow" size={15} /> Llega en frío</li>
-                <li><Icon name="box" size={15} /> Empacado al vacío</li>
-                <li><Icon name="shield" size={15} /> Pago seguro</li>
-              </ul>
-            )}
           <div className="cart-sub">
             <div><span>Subtotal</span><small>El domicilio se suma según tu zona</small></div>
             <strong className="num" key={subtotal}>{money(subtotal)}</strong>

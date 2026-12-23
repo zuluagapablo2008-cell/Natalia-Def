@@ -561,9 +561,6 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 
 
 .sheet-cart .sheet-foot { border-top: 0; background: var(--surface); box-shadow: 0 -10px 30px rgb(19 33 31 / 7%); border-radius: 24px 24px 0 0; padding-top: 18px; }
-.cd-perks { list-style: none; margin: 0 0 4px; padding: 0; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 12px; font-weight: 700; color: var(--ink-2); }
-.cd-perks li { display: flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; background: var(--surface-2); }
-.cd-perks svg { color: var(--accent-2); }
 .cart-sub { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 4px 2px; }
 .cart-sub div { display: flex; flex-direction: column; }
 .cart-sub span { font-weight: 700; font-size: 16px; }
