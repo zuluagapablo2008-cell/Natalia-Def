@@ -16,6 +16,7 @@ import { Home } from './pages/Home.tsx'
 import { MyOrders } from './pages/MyOrders.tsx'
 import { OrderPage } from './pages/OrderPage.tsx'
 import { Policies } from './pages/Policies.tsx'
+import { Privacy, Terms } from './pages/Legal.tsx'
 import { ProductPage } from './pages/ProductPage.tsx'
 import { RecipePage, Recipes } from './pages/Recipes.tsx'
 import { sellable } from '../domain/pricing.ts'
@@ -144,6 +145,10 @@ function Footer() {
       </div>
       <div className="wrap ftr-legal">
         <span>© {new Date().getFullYear()} {settings.storeName}</span>
+        <nav className="ftr-docs" aria-label="Documentos legales">
+          <Link to="/terminos">Términos y condiciones</Link>
+          <Link to="/privacidad">Política de privacidad</Link>
+        </nav>
         <span>Pagos seguros con Wompi</span>
       </div>
     </footer>
@@ -200,6 +205,8 @@ export function ShopApp() {
           <Route path="/pedido/:code" element={<OrderPage />} />
           <Route path="/mis-pedidos" element={<MyOrders />} />
           <Route path="/politicas" element={<Policies />} />
+          <Route path="/terminos" element={<Terms />} />
+          <Route path="/privacidad" element={<Privacy />} />
           <Route path="/recetas" element={<Recipes />} />
           <Route path="/recetas/:slug" element={<RecipePage />} />
           <Route path="/favoritos" element={<Favorites />} />

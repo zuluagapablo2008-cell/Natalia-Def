@@ -38,6 +38,7 @@ export function Checkout() {
   const [fail, setFail] = useState('')
   const [pending, setPending] = useState<Order | null>(null)
   const [wantsInvoice, setWantsInvoice] = useState(false)
+  const [accepted, setAccepted] = useState(false)
   const [billing, setBilling] = useState<Billing>({ docType: 'CC', docNumber: '', name: '', email: '' })
   const billingOn = catalog.settings.billingEnabled
 
@@ -82,6 +83,7 @@ export function Checkout() {
       const problem = billingProblem(billing)
       if (problem) e.billing = problem
     }
+    if (!accepted) e.terms = 'Acepta los términos y la política de privacidad para continuar'
     setErrors(e)
     return !Object.keys(e).length
   }
@@ -266,6 +268,11 @@ export function Checkout() {
               <div><dt>Domicilio{zone ? ` · ${zone.name}` : ''}</dt><dd className="num">{zone ? (delivery === 0 ? 'Gratis' : money(delivery)) : 'Elige tu zona'}</dd></div>
               <div className="sum-total"><dt>Total</dt><dd className="num">{money(shownTotal)}</dd></div>
             </dl>
+            <label className={`sum-accept ${liveErrors.terms ? 'is-wrong' : ''}`}>
+              <input type="checkbox" checked={accepted} onChange={ev => { setAccepted(ev.target.checked); if (ev.target.checked) setErrors(({ terms: _t, ...rest }) => rest) }} />
+              <span>Acepto los <Link to="/terminos" target="_blank">términos y condiciones</Link> y autorizo el tratamiento de mis datos según la <Link to="/privacidad" target="_blank">política de privacidad</Link>.</span>
+            </label>
+            {liveErrors.terms && <p className="sum-accept-err">{liveErrors.terms}</p>}
             {fail && <p className="co-fail"><Icon name="alert" size={17} /> {fail}</p>}
             <SendButton phase={phase} className="btn-accent btn-lg btn-block" disabled={busy || !catalog.settings.open}
               doneLabel={method === 'contraentrega' ? 'Pedido recibido' : 'Listo, vamos a pagar'}>
