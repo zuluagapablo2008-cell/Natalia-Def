@@ -1,3 +1,12 @@
+import { createHash, timingSafeEqual } from 'node:crypto'
+
+/** Compara dos secretos sin dar pistas por el tiempo que tarda la comparación. */
+function sameSecret(a: string, b: string) {
+  const x = createHash('sha256').update(a).digest()
+  const y = createHash('sha256').update(b).digest()
+  return timingSafeEqual(x, y)
+}
+
 /**
  * Función de Vercel: correos al cliente.
  *
@@ -105,7 +114,7 @@ export default {
   async fetch(req: Request): Promise<Response> {
     if (req.method !== 'POST') return new Response('Método no permitido', { status: 405 })
     const secret = process.env.NOTIFY_SECRET
-    if (!secret || req.headers.get('x-notify-secret') !== secret) return Response.json({ error: 'No autorizado' }, { status: 401 })
+    if (!secret || !sameSecret(req.headers.get('x-notify-secret') ?? '', secret)) return Response.json({ error: 'No autorizado' }, { status: 401 })
     const key = process.env.RESEND_API_KEY
     const from = process.env.EMAIL_FROM
     if (!key || !from) return Response.json({ error: 'Faltan RESEND_API_KEY o EMAIL_FROM' }, { status: 503 })

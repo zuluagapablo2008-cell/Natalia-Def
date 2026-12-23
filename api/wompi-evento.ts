@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 
 /**
  * Función de Vercel: aviso de eventos de Wompi.
@@ -8,6 +8,13 @@ import { createHash } from 'node:crypto'
  * con el secreto de eventos, y se marca el pedido como pagado o rechazado.
  * Variables en Vercel: WOMPI_EVENTS_SECRET, NOTIFY_SECRET, VITE_SUPABASE_URL y VITE_SUPABASE_PUBLISHABLE_KEY.
  */
+
+/** Compara dos secretos sin dar pistas por el tiempo que tarda la comparación. */
+function sameSecret(a: string, b: string) {
+  const x = createHash('sha256').update(a).digest()
+  const y = createHash('sha256').update(b).digest()
+  return timingSafeEqual(x, y)
+}
 
 interface WompiEvent {
   event?: string
@@ -42,7 +49,7 @@ export function validChecksum(e: WompiEvent, secret: string) {
   if (!Array.isArray(props) || !props.length || !given || e.timestamp == null) return false
   const text = props.map(p => String(pick(e.data, p) ?? '')).join('') + String(e.timestamp) + secret
   const expected = createHash('sha256').update(text).digest('hex')
-  return expected.toLowerCase() === String(given).toLowerCase()
+  return sameSecret(expected.toLowerCase(), String(given).toLowerCase())
 }
 
 export default {
