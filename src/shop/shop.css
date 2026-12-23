@@ -413,12 +413,6 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 .glider > .active, .glider > .on, .glider > [aria-selected="true"] { background: transparent !important; border-color: transparent !important; }
 .rc-tags.glider button { background: transparent; transition: color .3s, border-color .3s, transform .25s var(--ease-spring); }
 
-/* 7. Números que cuentan al aparecer. */
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: -30px; position: relative; z-index: 1; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 20px 22px; display: flex; align-items: center; gap: 16px; box-shadow: var(--shadow); }
-.stat-n { font-family: var(--font-display); font-size: 46px; font-weight: 800; color: var(--brand); line-height: 1; letter-spacing: -0.04em; min-width: 1.6ch; }
-.stat span { color: var(--ink-2); font-weight: 600; line-height: 1.35; }
-
 /* 3. El producto vuela al carrito. */
 .fly-ghost { overflow: hidden; box-shadow: var(--shadow-lg); will-change: transform; }
 .cart-btn.caught { animation: caught .5s var(--ease-spring); }
@@ -490,9 +484,6 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 .sk-img { aspect-ratio: 1; border-radius: var(--r-lg); }
 
 @media (max-width: 860px) {
-  .stats { grid-template-columns: 1fr; gap: 10px; margin-top: -18px; }
-  .stat { padding: 14px 18px; }
-  .stat-n { font-size: 36px; }
   .sk-hero { grid-template-columns: 1fr; }
   .sk-circle { max-width: 280px; }
 }

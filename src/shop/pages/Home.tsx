@@ -6,7 +6,6 @@ import { ProductImage } from '../../ui/ProductImage.tsx'
 import { RECIPES } from '../../domain/recipes.ts'
 import { ProductCard } from '../ProductCard.tsx'
 import { RecipeCard } from './Recipes.tsx'
-import { CountUp } from '../../ui/motion.tsx'
 
 const HOME_RECIPES = ['camarones-al-ajillo', 'salmon-teriyaki', 'poke-de-salmon']
 
@@ -48,12 +47,6 @@ export function Home() {
             </Link>
           )}
         </div>
-      </section>
-
-      <section className="wrap stats" data-stagger>
-        <div className="stat"><strong className="stat-n"><CountUp to={live.length} /></strong><span>productos del mar listos para tu cocina</span></div>
-        <div className="stat"><strong className="stat-n"><CountUp to={RECIPES.length} /></strong><span>recetas paso a paso para inspirarte</span></div>
-        <div className="stat"><strong className="stat-n"><CountUp to={catalog.zones.length} /></strong><span>{catalog.zones.length === 1 ? 'zona' : 'zonas'} con domicilio en frío</span></div>
       </section>
 
       <section className="wrap section">
