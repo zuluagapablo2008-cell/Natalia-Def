@@ -2,14 +2,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
 import { priceLines, subtotalOf } from '../domain/pricing.ts'
-import { RECIPES } from '../domain/recipes.ts'
 import { money } from '../domain/util.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { LogoMark } from '../ui/Logo.tsx'
 import { Sheet, Stepper } from '../ui/kit.tsx'
 import { ProductImage } from '../ui/ProductImage.tsx'
 import { FreeDeliveryBar } from './FreeDeliveryBar.tsx'
-import { RecipeImage } from './pages/Recipes.tsx'
 
 export function CartDrawer() {
   const cart = useCart()
@@ -21,11 +19,6 @@ export function CartDrawer() {
   const short = Math.max(0, min - subtotal)
   const close = () => cart.setOpen(false)
   const go = () => { close(); nav('/pagar') }
-
-  // Una receta que se puede hacer con algo que ya está en el carrito.
-  const inCart = new Set(lines.map(l => l.productId))
-  const idea = RECIPES.find(r => inCart.has(r.products[0]?.id)) ?? RECIPES.find(r => r.products.some(p => inCart.has(p.id)))
-  const ideaWith = idea && lines.find(l => idea.products.some(p => p.id === l.productId))
 
   const empty = !lines.length && !missing.length
 
@@ -106,17 +99,6 @@ export function CartDrawer() {
               </li>
             ))}
           </ul>
-          {idea && ideaWith && (
-            <Link to={`/recetas/${idea.slug}`} className="cd-idea" onClick={close}>
-              <span className="cd-idea-img"><RecipeImage recipe={idea} /></span>
-              <span className="cd-idea-text">
-                <small>Idea para cocinar</small>
-                <strong>{idea.title}</strong>
-                <span>Con tu {ideaWith.name.toLowerCase()} · {idea.minutes} min</span>
-              </span>
-              <Icon name="right" size={18} />
-            </Link>
-          )}
         </>
       )}
     </Sheet>

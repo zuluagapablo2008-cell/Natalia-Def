@@ -25,7 +25,7 @@ function buyable(catalog: Catalog, p: Product) {
 }
 
 /** Foto de la receta: la del producto principal, o su ilustración mientras no tenga foto. */
-export function RecipeImage({ recipe }: { recipe: Recipe }) {
+function RecipeImage({ recipe }: { recipe: Recipe }) {
   const catalog = useCatalog()
   const main = recipe.products[0]
   const p = catalog.products.find(x => x.id === main.id)
