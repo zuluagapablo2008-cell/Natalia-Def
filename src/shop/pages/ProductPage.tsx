@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useCart } from '../../data/cart.tsx'
 import { useCatalog } from '../../data/hooks.tsx'
 import { isSoldOut } from '../../domain/inventory.ts'
-import { hasPrice, sellable } from '../../domain/pricing.ts'
+import { amountLabel, hasPrice, MAX_QTY, sellable } from '../../domain/pricing.ts'
 import { money } from '../../domain/util.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { Empty } from '../../ui/kit.tsx'
@@ -27,6 +27,7 @@ export function ProductPage() {
   const product = catalog.products.find(p => p.slug === slug)
   const [presId, setPresId] = useState<string | null>(null)
   const [img, setImg] = useState(0)
+  const [amount, setAmount] = useState(1)
   const [buyRef, passed] = usePassed<HTMLDivElement>()
 
   if (!product || !sellable(product, catalog)) {
@@ -48,11 +49,12 @@ export function ProductPage() {
   const photos = Math.max(1, product.images.length)
   const recipes = recipesWith(product.id).slice(0, 3)
 
-  // Lo que ya hay de esta presentación en el carrito. Desde ahí se sube o baja la cantidad.
+  // Lo que ya hay de esta presentación en el carrito, para avisarlo debajo del botón.
   const inCart = cart.items.find(i => i.productId === product.id && i.presentationId === pres.id)?.qty ?? 0
-  const setInCart = (v: number) => cart.setQty(product.id, pres.id, v)
+  const pickAmount = (v: number) => setAmount(Math.min(MAX_QTY, Math.max(1, v)))
   const add = () => {
-    cart.add(product.id, pres.id, 1)
+    cart.add(product.id, pres.id, amount)
+    setAmount(1)
     void flyToCart(document.querySelector('.pd-main'))
   }
   const addLabel = presOut ? 'Agotado' : !priced ? 'Muy pronto' : null
@@ -93,7 +95,7 @@ export function ProductPage() {
               <span className="field-label">Presentación</span>
               <div className="pres-list" role="radiogroup" aria-label="Presentación">
                 {product.presentations.map(p => (
-                  <button key={p.id} role="radio" aria-checked={p.id === pres.id} className={`pres ${p.id === pres.id ? 'on' : ''} ${out(p.id) ? 'is-out' : ''}`} onClick={() => setPresId(p.id)}>
+                  <button key={p.id} role="radio" aria-checked={p.id === pres.id} className={`pres ${p.id === pres.id ? 'on' : ''} ${out(p.id) ? 'is-out' : ''}`} onClick={() => { setPresId(p.id); setAmount(1) }}>
                     <strong>{p.label}</strong>
                     <span className="num">{out(p.id) ? 'Agotado' : hasPrice(p) ? money(p.price) : 'Por confirmar'}</span>
                   </button>
@@ -103,21 +105,17 @@ export function ProductPage() {
           )}
 
           <div className="pd-buy" ref={buyRef}>
-            {inCart > 0 && canAdd ? (
-              <div className="pd-incart">
-                <AmountPicker label={pres.label} qty={inCart} onChange={setInCart} />
-                <div className="pd-incart-total">
-                  <span>En tu carrito</span>
-                  <strong className="num"><TweenMoney value={pres.price * inCart} /></strong>
-                </div>
-                <button className="btn btn-ghost pd-see" onClick={() => cart.setOpen(true)}>Ver carrito</button>
-              </div>
-            ) : (
-              <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
-                {addLabel ?? <><Icon name="cart" size={19} /> Agregar {pres.label} · <span className="num">{money(pres.price)}</span></>}
-              </button>
-            )}
+            {canAdd && <AmountPicker light min={1} label={pres.label} qty={amount} onChange={pickAmount} />}
+            <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
+              {addLabel ?? <><Icon name="cart" size={19} /> Agregar · <span className="num"><TweenMoney value={pres.price * amount} /></span></>}
+            </button>
           </div>
+          {inCart > 0 && canAdd && (
+            <p className="pd-incart-note">
+              <Icon name="check" size={16} /> Ya tienes {amountLabel(pres.label, inCart)} en tu carrito.
+              <button className="link" onClick={() => cart.setOpen(true)}>Ver carrito</button>
+            </p>
+          )}
           {presOut && <p className="pd-out">Esta presentación se agotó. Escríbenos por WhatsApp para saber cuándo vuelve.</p>}
           {!presOut && !priced && <p className="pd-note">Estamos confirmando el precio. Escríbenos por WhatsApp y te lo damos de una vez.</p>}
           {!catalog.settings.open && <p className="faint">La tienda no está recibiendo pedidos en este momento.</p>}
@@ -146,13 +144,14 @@ export function ProductPage() {
 
       <div className={`pd-sticky ${passed ? 'show' : ''}`} aria-hidden={!passed || undefined}>
         <div className="pd-sticky-img"><ProductImage product={product} /></div>
-        <div>
-          <span className="faint small"><span className="pd-sticky-name">{product.name} · </span>{inCart > 0 ? 'En tu carrito' : pres.label}</span>
-          <strong className="num">{priced ? money(pres.price * Math.max(1, inCart)) : 'Por confirmar'}</strong>
+        <div className="pd-sticky-info">
+          <span className="faint small"><span className="pd-sticky-name">{product.name} · </span>{pres.label}</span>
+          <strong className="num">{priced ? money(pres.price * amount) : 'Por confirmar'}</strong>
         </div>
-        {inCart > 0 && canAdd
-          ? <AmountPicker small label={pres.label} qty={inCart} onChange={setInCart} />
-          : <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{addLabel ?? 'Agregar al carrito'}</button>}
+        {canAdd && <AmountPicker small light min={1} label={pres.label} qty={amount} onChange={pickAmount} />}
+        <button className="btn btn-accent" onClick={add} disabled={!canAdd}>
+          {addLabel ?? <><span className="pd-sticky-add">Agregar</span><span className="pd-sticky-total num">{money(pres.price * amount)}</span></>}
+        </button>
       </div>
     </div>
   )
