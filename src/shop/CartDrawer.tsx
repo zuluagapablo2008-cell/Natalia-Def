@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useCart } from '../data/cart.tsx'
 import { useCatalog } from '../data/hooks.tsx'
-import { priceLines, subtotalOf } from '../domain/pricing.ts'
+import { amountLabel, priceLines, subtotalOf } from '../domain/pricing.ts'
 import { money } from '../domain/util.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { LogoMark } from '../ui/Logo.tsx'
@@ -70,7 +70,7 @@ export function CartDrawer() {
                   <Link to={`/producto/${product.slug}`} className="cart-thumb" onClick={close}><ProductImage product={product} /></Link>
                   <div className="cart-info">
                     <Link to={`/producto/${product.slug}`} className="cart-name" onClick={close}>{l.name}</Link>
-                    <span className="cart-pres"><span className="cd-chip">{l.presentation}</span> <span className="num">{money(l.unit)} c/u</span></span>
+                    <span className="cart-pres"><span className="cd-chip">{amountLabel(l.presentation, l.qty)}</span> <span className="num">{money(l.unit)} por {l.presentation}</span></span>
                     <div className="cart-row">
                       <Stepper small min={0} value={l.qty} onChange={v => cart.setQty(l.productId, l.presentationId, v)} />
                       <strong className="num cart-line-total" key={l.qty}>{money(l.qty * l.unit)}</strong>

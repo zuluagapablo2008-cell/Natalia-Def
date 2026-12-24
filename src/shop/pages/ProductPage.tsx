@@ -6,11 +6,12 @@ import { isSoldOut } from '../../domain/inventory.ts'
 import { hasPrice, sellable } from '../../domain/pricing.ts'
 import { money } from '../../domain/util.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { Empty, Stepper } from '../../ui/kit.tsx'
+import { Empty } from '../../ui/kit.tsx'
 import { ProductImage } from '../../ui/ProductImage.tsx'
 import { HeartButton } from '../../ui/Heart.tsx'
 import { flyToCart, usePassed, useTween } from '../../ui/motion.tsx'
 import { recipesWith } from '../../domain/recipes.ts'
+import { AmountPicker } from '../AmountPicker.tsx'
 import { ProductCard } from '../ProductCard.tsx'
 import { RecipeCard } from './Recipes.tsx'
 
@@ -25,7 +26,6 @@ export function ProductPage() {
   const { slug } = useParams()
   const product = catalog.products.find(p => p.slug === slug)
   const [presId, setPresId] = useState<string | null>(null)
-  const [qty, setQty] = useState(1)
   const [img, setImg] = useState(0)
   const [buyRef, passed] = usePassed<HTMLDivElement>()
 
@@ -48,11 +48,14 @@ export function ProductPage() {
   const photos = Math.max(1, product.images.length)
   const recipes = recipesWith(product.id).slice(0, 3)
 
+  // Lo que ya hay de esta presentación en el carrito. Desde ahí se sube o baja la cantidad.
+  const inCart = cart.items.find(i => i.productId === product.id && i.presentationId === pres.id)?.qty ?? 0
+  const setInCart = (v: number) => cart.setQty(product.id, pres.id, v)
   const add = () => {
-    cart.add(product.id, pres.id, qty)
-    setQty(1)
-    void flyToCart(document.querySelector('.pd-main')).then(() => cart.setOpen(true))
+    cart.add(product.id, pres.id, 1)
+    void flyToCart(document.querySelector('.pd-main'))
   }
+  const addLabel = presOut ? 'Agotado' : !priced ? 'Muy pronto' : null
 
   return (
     <div className="wrap page-pad">
@@ -80,7 +83,9 @@ export function ProductPage() {
             <h1 className="display pd-title">{product.name}</h1>
             <HeartButton productId={product.id} name={product.name} className="pd-heart" />
           </div>
-          {priced ? <div className="pd-price num">{money(pres.price)}</div> : <div className="pd-price pd-soon">Precio por confirmar</div>}
+          {priced
+            ? <div className="pd-price"><span className="num">{money(pres.price)}</span> <span className="pd-per">por {pres.label}</span></div>
+            : <div className="pd-price pd-soon">Precio por confirmar</div>}
           <p className="pd-desc">{product.description}</p>
 
           {product.presentations.length > 1 && (
@@ -98,10 +103,20 @@ export function ProductPage() {
           )}
 
           <div className="pd-buy" ref={buyRef}>
-            <Stepper value={qty} onChange={v => setQty(Math.max(1, v))} />
-            <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
-              {presOut ? 'Agotado' : !priced ? 'Muy pronto' : <><Icon name="cart" size={19} /> Agregar · <span className="num"><TweenMoney value={pres.price * qty} /></span></>}
-            </button>
+            {inCart > 0 && canAdd ? (
+              <div className="pd-incart">
+                <AmountPicker label={pres.label} qty={inCart} onChange={setInCart} />
+                <div className="pd-incart-total">
+                  <span>En tu carrito</span>
+                  <strong className="num"><TweenMoney value={pres.price * inCart} /></strong>
+                </div>
+                <button className="btn btn-ghost pd-see" onClick={() => cart.setOpen(true)}>Ver carrito</button>
+              </div>
+            ) : (
+              <button className="btn btn-accent btn-lg pd-add" onClick={add} disabled={!canAdd}>
+                {addLabel ?? <><Icon name="cart" size={19} /> Agregar {pres.label} · <span className="num">{money(pres.price)}</span></>}
+              </button>
+            )}
           </div>
           {presOut && <p className="pd-out">Esta presentación se agotó. Escríbenos por WhatsApp para saber cuándo vuelve.</p>}
           {!presOut && !priced && <p className="pd-note">Estamos confirmando el precio. Escríbenos por WhatsApp y te lo damos de una vez.</p>}
@@ -132,10 +147,12 @@ export function ProductPage() {
       <div className={`pd-sticky ${passed ? 'show' : ''}`} aria-hidden={!passed || undefined}>
         <div className="pd-sticky-img"><ProductImage product={product} /></div>
         <div>
-          <span className="faint small"><span className="pd-sticky-name">{product.name} · </span>{pres.label}</span>
-          <strong className="num">{priced ? money(pres.price * qty) : 'Por confirmar'}</strong>
+          <span className="faint small"><span className="pd-sticky-name">{product.name} · </span>{inCart > 0 ? 'En tu carrito' : pres.label}</span>
+          <strong className="num">{priced ? money(pres.price * Math.max(1, inCart)) : 'Por confirmar'}</strong>
         </div>
-        <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{presOut ? 'Agotado' : !priced ? 'Muy pronto' : 'Agregar al carrito'}</button>
+        {inCart > 0 && canAdd
+          ? <AmountPicker small label={pres.label} qty={inCart} onChange={setInCart} />
+          : <button className="btn btn-accent" onClick={add} disabled={!canAdd}>{addLabel ?? 'Agregar al carrito'}</button>}
       </div>
     </div>
   )

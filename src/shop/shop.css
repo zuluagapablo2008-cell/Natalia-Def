@@ -667,3 +667,28 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 .legal-date { font-size: 13.5px; color: var(--ink-3, var(--ink-2)); margin-bottom: 18px !important; }
 .legal-other { margin-top: 34px !important; padding-top: 18px; border-top: 1px solid var(--line, #eee6dc); }
 .legal-other a, .legal a { color: var(--brand); text-decoration: underline; }
+
+/* Cantidad en el carrito desde la página del producto */
+.pd-per { font-size: 15px; font-weight: 600; color: var(--ink-3); }
+.amt { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; height: 56px; padding: 0 6px; border-radius: 999px; background: var(--brand); color: #fff; box-shadow: 0 8px 22px rgb(14 59 67 / 22%); }
+.amt button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; color: #fff; background: rgb(255 255 255 / 12%); transition: background .15s, transform .12s; }
+.amt button:hover:not(:disabled) { background: rgb(255 255 255 / 22%); }
+.amt button:active:not(:disabled) { transform: scale(.92); }
+.amt button:disabled { opacity: .4; }
+.amt strong { flex: 1; min-width: 96px; text-align: center; font-family: var(--font-display); font-size: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.amt-sm { height: 46px; padding: 0 4px; gap: 2px; box-shadow: none; }
+.amt-sm button { width: 38px; height: 38px; }
+.amt-sm strong { min-width: 76px; font-size: 15px; }
+.pd-incart { display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: center; width: 100%; }
+.pd-incart .amt { grid-column: 1 / -1; }
+.pd-incart-total { display: flex; flex-direction: column; line-height: 1.2; }
+.pd-incart-total span { font-size: 13px; color: var(--ink-3); }
+.pd-incart-total strong { font-family: var(--font-display); font-size: 22px; color: var(--brand); }
+.pd-see { justify-self: end; }
+@media (max-width: 860px) {
+  .pd-sticky { gap: 12px; padding-left: 16px; padding-right: 16px; }
+  .pd-sticky > .pd-sticky-img { display: block; width: 52px; height: 52px; border-radius: 14px; overflow: hidden; flex: none; }
+  .pd-sticky > div:not(.pd-sticky-img):not(.amt) { flex: 1; min-width: 0; }
+  .pd-sticky strong.num { white-space: nowrap; }
+  .pd-sticky > .amt { flex-direction: row; flex: none; }
+}

@@ -135,7 +135,7 @@ body:has(.adm), body:has(.login) { background: #f3f0eb; }
 .prow.is-off .prow-img, .prow.is-off .prow-info, .prow.is-off .prow-price { opacity: .45; }
 @media (max-width: 600px) {
   .prow-price { display: none; }
-  .prow-toggle span { display: none; }
+  .prow-toggle > span { display: none; }
   .prow-main { padding: 10px 12px; gap: 12px; }
 }
 

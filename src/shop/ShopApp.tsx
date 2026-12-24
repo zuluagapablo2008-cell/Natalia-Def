@@ -217,7 +217,7 @@ export function ShopApp() {
       </main>
       <Footer />
       <CartDrawer />
-      {!inCheckout && (
+      {!inCheckout && !pathname.startsWith('/producto/') && (
         <a className="wa-float" href={whatsappLink('Hola, quiero hacer una pregunta sobre un producto', settings.whatsapp)} target="_blank" rel="noreferrer" aria-label="Escríbenos por WhatsApp">
           <WhatsAppIcon size={26} />
         </a>

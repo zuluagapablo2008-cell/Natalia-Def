@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { rememberCustomer, rememberOrder, savedCustomer, useCart } from '../../data/cart.tsx'
 import { useCatalog, useStore } from '../../data/hooks.tsx'
 import { paymentsAreReal, redirectToWompi } from '../../data/payments.ts'
-import { billingProblem, deliveryFee, DOC_TYPES, priceLines, subtotalOf } from '../../domain/pricing.ts'
+import { amountLabel, billingProblem, deliveryFee, DOC_TYPES, priceLines, subtotalOf } from '../../domain/pricing.ts'
 import { money } from '../../domain/util.ts'
 import type { Billing, Order, PaymentMethod } from '../../domain/types.ts'
 import { Icon } from '../../ui/Icon.tsx'
@@ -254,7 +254,7 @@ export function Checkout() {
                     <div className="sum-thumb"><ProductImage product={p} /></div>
                     <div className="sum-name">
                       <strong>{l.name}</strong>
-                      <span>{l.presentation}</span>
+                      <span>{amountLabel(l.presentation, l.qty)}</span>
                       <Stepper small min={0} value={l.qty} onChange={v => cart.setQty(l.productId, l.presentationId, v)} />
                     </div>
                     <span className="num sum-price">{money(l.qty * l.unit)}</span>

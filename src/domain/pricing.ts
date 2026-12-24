@@ -117,3 +117,27 @@ export function quoteDraft(draft: OrderDraft, catalog: Catalog) {
   const delivery = deliveryFee(catalog.settings, subtotal, zone)
   return { zone, lines, subtotal, delivery, total: subtotal + delivery, billing }
 }
+
+const UNITS: [string, string][] = [
+  ['kilo', 'kilos'], ['libra', 'libras'], ['gramo', 'gramos'], ['unidad', 'unidades'],
+  ['paquete', 'paquetes'], ['bolsa', 'bolsas'], ['caja', 'cajas'], ['bandeja', 'bandejas'],
+]
+const fmtAmount = (n: number) => n.toLocaleString('es-CO', { maximumFractionDigits: 2 })
+
+/**
+ * Cuánto lleva en total el cliente: la presentación por la cantidad.
+ * "1 kilo" por 2 es "2 kilos", "2,5 kilos" por 2 es "5 kilos", "Paquete" por 3 es "3 paquetes".
+ * Si la presentación no se puede sumar, queda "3 × Combo".
+ */
+export function amountLabel(label: string, qty: number) {
+  const text = label.trim()
+  if (qty === 1) return text
+  const m = text.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/)
+  const base = m ? Number(m[1].replace(',', '.')) : 1
+  const word = (m ? m[2] : text).trim()
+  const unit = UNITS.find(([one, many]) => word.toLowerCase() === one || word.toLowerCase() === many)
+  const total = Math.round(base * qty * 100) / 100
+  if (unit) return `${fmtAmount(total)} ${total === 1 ? unit[0] : unit[1]}`
+  if (m && word) return `${fmtAmount(total)} ${word}`
+  return `${qty} × ${text}`
+}

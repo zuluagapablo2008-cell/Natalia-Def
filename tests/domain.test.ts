@@ -147,3 +147,15 @@ test('el inventario se descuenta al vender, vuelve al cancelar y avisa al llegar
   assert.equal(levelOf(inv.find(i => i.productId === 'pulpo')), 'agotado')
   assert.equal(levelOf(undefined), 'sin_control')
 })
+
+test('la cantidad se muestra como el total que lleva el cliente', async () => {
+  const { amountLabel } = await import('../src/domain/pricing.ts')
+  assert.equal(amountLabel('1 kilo', 1), '1 kilo')
+  assert.equal(amountLabel('1 kilo', 2), '2 kilos')
+  assert.equal(amountLabel('1 libra', 3), '3 libras')
+  assert.equal(amountLabel('2,5 kilos', 2), '5 kilos')
+  assert.equal(amountLabel('2,5 kilos', 3), '7,5 kilos')
+  assert.equal(amountLabel('500 g', 2), '1.000 g')
+  assert.equal(amountLabel('Paquete', 3), '3 paquetes')
+  assert.equal(amountLabel('Combo familiar', 2), '2 × Combo familiar')
+})
