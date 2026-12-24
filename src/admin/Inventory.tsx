@@ -6,6 +6,7 @@ import { fmtDateTime, matches, money } from '../domain/util.ts'
 import type { Presentation, Product, StockItem, StockMovement } from '../domain/types.ts'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
 import { Empty, Field, Sheet, Spinner, Toggle } from '../ui/kit.tsx'
+import { HScroll } from '../ui/HScroll.tsx'
 import { ProductImage } from '../ui/ProductImage.tsx'
 import { useToast } from '../ui/toast.tsx'
 
@@ -231,9 +232,9 @@ export function Inventory() {
       </div>
 
       <div className="filters">
-        <div className="chips">
+        <HScroll className="chips" active={view}>
           {views.map(v => <button key={v.id} className={view === v.id ? 'on' : ''} onClick={() => setView(v.id)}>{v.label} <span>{count(v.id)}</span></button>)}
-        </div>
+        </HScroll>
         <label className="search">
           <Icon name="search" size={18} />
           <input placeholder="Buscar producto" value={q} onChange={e => setQ(e.target.value)} />

@@ -7,6 +7,7 @@ import { useSnapshot, useStore } from '../data/hooks.tsx'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
 import { Logo } from '../ui/Logo.tsx'
 import { useGlider, useScrollReveal } from '../ui/motion.tsx'
+import { HScroll } from '../ui/HScroll.tsx'
 import { useFavorites } from '../data/favorites.tsx'
 import { Favorites } from './pages/Favorites.tsx'
 import { CartDrawer } from './CartDrawer.tsx'
@@ -63,11 +64,11 @@ function Header() {
     <header className="hdr">
       <div className="hdr-row wrap">
         <Link to="/" aria-label="Inicio"><Logo /></Link>
-        <nav className="hdr-nav glider" ref={navRef} aria-label="Categorías">
+        <HScroll as="nav" wrapClass="hs-hdr-nav" className="hdr-nav glider" scrollRef={navRef} active={pathname} aria-label="Categorías">
           <NavLink to="/tienda" end>Todo</NavLink>
           {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
           <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
-        </nav>
+        </HScroll>
         <div className="hdr-actions">
           <button className="icon-btn" aria-label="Buscar" onClick={() => setSearching(s => !s)}><Icon name="search" /></button>
           <Link to="/favoritos" className="icon-btn hdr-fav" aria-label={`Favoritos, ${fav.ids.length}`}>
@@ -91,11 +92,11 @@ function Header() {
           <button type="submit" className="btn btn-primary btn-sm">Buscar</button>
         </form>
       )}
-      <nav className="hdr-chips glider" ref={chipsRef} aria-label="Categorías">
+      <HScroll as="nav" wrapClass="hs-hdr-chips" className="hdr-chips glider" scrollRef={chipsRef} active={pathname} aria-label="Categorías">
         <NavLink to="/tienda" end>Todo</NavLink>
         <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
-      </nav>
+      </HScroll>
     </header>
   )
 }

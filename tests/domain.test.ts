@@ -86,6 +86,9 @@ test('el reporte suma ventas, costo y ganancia sin contar cancelados ni sin paga
   assert.equal(r.profit, 40000)
   assert.equal(r.byDay.length, 1)
   assert.equal(r.byProduct[0].qty, 2)
+  assert.deepEqual(r.byPayment.map(p => [p.id, p.count, p.total]), [['linea', 1, 108000], ['contraentrega', 0, 0]])
+  assert.equal(r.byZone.length, 1)
+  assert.equal(r.byZone[0].total, 108000)
 })
 
 test('el reporte muestra también los días sin ventas', () => {

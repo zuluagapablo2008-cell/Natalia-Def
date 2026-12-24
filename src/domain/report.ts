@@ -48,6 +48,10 @@ export interface Report {
   avgTicket: number
   byDay: { day: string; sales: number; count: number }[]
   byProduct: ProductSales[]
+  /** Cómo pagaron: en línea o contra entrega. */
+  byPayment: { id: 'linea' | 'contraentrega'; label: string; count: number; total: number }[]
+  /** Pedidos y valor cobrado por zona de domicilio, de la que más vende a la que menos. */
+  byZone: { name: string; count: number; total: number }[]
 }
 
 export function buildReport(all: Order[], from: string, to: string): Report {
@@ -86,6 +90,18 @@ export function buildReport(all: Order[], from: string, to: string): Report {
     }
   }
 
+  const pay = { linea: { count: 0, total: 0 }, contraentrega: { count: 0, total: 0 } }
+  const zones = new Map<string, { name: string; count: number; total: number }>()
+  for (const o of orders) {
+    const p = pay[o.payment.method === 'contraentrega' ? 'contraentrega' : 'linea']
+    p.count += 1
+    p.total += o.subtotal + o.delivery
+    const z = zones.get(o.zoneName) ?? { name: o.zoneName || 'Sin zona', count: 0, total: 0 }
+    z.count += 1
+    z.total += o.subtotal + o.delivery
+    zones.set(o.zoneName, z)
+  }
+
   return {
     orders,
     sales,
@@ -98,5 +114,10 @@ export function buildReport(all: Order[], from: string, to: string): Report {
     avgTicket: orders.length ? (sales + delivery) / orders.length : 0,
     byDay: [...days.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, v]) => ({ day, ...v })),
     byProduct: [...prod.values()].sort((a, b) => b.revenue - a.revenue),
+    byPayment: [
+      { id: 'linea', label: 'Pago en línea', ...pay.linea },
+      { id: 'contraentrega', label: 'Contra entrega', ...pay.contraentrega },
+    ],
+    byZone: [...zones.values()].sort((a, b) => b.total - a.total),
   }
 }

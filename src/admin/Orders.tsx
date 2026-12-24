@@ -8,6 +8,7 @@ import { fmtDateTime, isoDay, matches, money, timeAgo } from '../domain/util.ts'
 import type { ChatMessage, Order, OrderStatus } from '../domain/types.ts'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
 import { Empty, Sheet, Spinner } from '../ui/kit.tsx'
+import { HScroll } from '../ui/HScroll.tsx'
 import { useToast } from '../ui/toast.tsx'
 
 type View = 'activos' | OrderStatus | 'todos' | 'factura'
@@ -323,13 +324,13 @@ export function Orders() {
         </label>
       </div>
 
-      <div className="chips" role="tablist">
+      <HScroll className="chips" role="tablist" active={view}>
         {VIEWS.map(v => (
           <button key={v.id} role="tab" aria-selected={view === v.id} className={view === v.id ? 'on' : ''} onClick={() => setView(v.id)}>
             {v.label} <span>{count(v.id)}</span>
           </button>
         ))}
-      </div>
+      </HScroll>
 
       {!list.length ? (
         <Empty icon="list" title={q ? 'Ningún pedido coincide' : view === 'activos' ? 'No hay pedidos pendientes' : 'No hay pedidos aquí'}

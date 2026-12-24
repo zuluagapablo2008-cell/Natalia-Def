@@ -696,3 +696,8 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
   .pd-sticky-add { font-size: 13px; opacity: .9; }
   .pd-sticky-total { display: block; font-size: 16px; font-weight: 800; }
 }
+.hs-hdr-nav { flex: 1; min-width: 0; }
+.hs-hdr-chips { display: none; }
+.hs-hdr-chips .hs-prev { left: 8px; margin-top: -22px; }
+.hs-hdr-chips .hs-next { right: 8px; margin-top: -22px; }
+@media (max-width: 1240px) { .hs-hdr-nav { display: none; } .hs-hdr-chips { display: flex; } }
