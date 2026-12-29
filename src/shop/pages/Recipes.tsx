@@ -24,10 +24,16 @@ function buyable(catalog: Catalog, p: Product) {
   return p.presentations.find(x => hasPrice(x) && !isSoldOut(catalog, p.id, x.id))
 }
 
-/** Foto de la receta: la del producto principal, o su ilustración mientras no tenga foto. */
+/** Recetas que ya tienen foto del plato servido en public/fotos/recetas. */
+const RECIPE_PHOTOS = new Set<string>([])
+
+/** Foto de la receta: la del plato servido, si no la del producto principal, o su ilustración. */
 function RecipeImage({ recipe }: { recipe: Recipe }) {
   const catalog = useCatalog()
   const main = recipe.products[0]
+  if (RECIPE_PHOTOS.has(recipe.slug)) {
+    return <ProductImage product={{ images: [`/fotos/recetas/${recipe.slug}.webp`], name: recipe.title, categoryId: 'pescados' }} />
+  }
   const p = catalog.products.find(x => x.id === main.id)
   const fallback = { id: main.id, images: [], name: recipe.title, categoryId: REAL_PRODUCTS.find(x => x.id === main.id)?.categoryId ?? 'pescados' }
   return <ProductImage product={p ?? fallback} />
