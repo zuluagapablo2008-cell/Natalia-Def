@@ -69,6 +69,21 @@ function Art({ kind }: { kind: string }) {
   }
 }
 
+/**
+ * Fotos provisionales de la tienda, en public/fotos, para los productos que todavía no tienen
+ * foto subida desde el panel. En cuanto la dueña sube una, se usa la suya.
+ */
+const STOCK_PHOTOS = new Set(['atun-cubos', 'atun-steak', 'basa-filete', 'camaron-grande', 'camaron-mediano', 'deditos-tilapia-apanados', 'langostino-16-20', 'palmito-surimi', 'salmon-cubos', 'salmon-porcionado', 'tilapia-filete-5-7', 'trucha-mariposa'])
+
+type ImageProduct = Pick<Product, 'images' | 'categoryId' | 'name'> & { id?: string }
+
+/** Primera foto del producto: la subida por la dueña o, si no hay, la provisional. */
+export function photoOf(product: ImageProduct, index = 0): string | undefined {
+  if (product.images[index]) return product.images[index]
+  if (index === 0 && product.id && STOCK_PHOTOS.has(product.id)) return `/fotos/${product.id}.webp`
+  return undefined
+}
+
 /** Foto real: mientras llega muestra un brillo que pasa, nunca un hueco en blanco. */
 function Photo({ src, alt, className }: { src: string; alt: string; className: string }) {
   const [loaded, setLoaded] = useState(false)
@@ -79,8 +94,8 @@ function Photo({ src, alt, className }: { src: string; alt: string; className: s
   )
 }
 
-export function ProductImage({ product, index = 0, className = '' }: { product: Pick<Product, 'images' | 'categoryId' | 'name'>; index?: number; className?: string }) {
-  const src = product.images[index]
+export function ProductImage({ product, index = 0, className = '' }: { product: ImageProduct; index?: number; className?: string }) {
+  const src = photoOf(product, index)
   if (src) return <Photo key={src} src={src} alt={product.name} className={className} />
   const [a, b] = TONES[product.categoryId] ?? ['#E7EEF0', '#C2D6DA']
   return (

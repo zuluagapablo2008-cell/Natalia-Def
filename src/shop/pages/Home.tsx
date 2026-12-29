@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useCatalog } from '../../data/hooks.tsx'
 import { sellable } from '../../domain/pricing.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import { ProductImage } from '../../ui/ProductImage.tsx'
+import { photoOf, ProductImage } from '../../ui/ProductImage.tsx'
 import { RECIPES } from '../../domain/recipes.ts'
 import { ProductCard } from '../ProductCard.tsx'
 import { RecipeCard } from './Recipes.tsx'
@@ -18,7 +18,7 @@ export function Home() {
   const cats = catalog.categories.filter(c => live.some(p => p.categoryId === c.id)).sort((a, b) => a.position - b.position)
   const ideas = RECIPES.filter(r => HOME_RECIPES.includes(r.slug))
   const { settings } = catalog
-  const hero = live.find(p => p.id === settings.heroProductId) ?? live.find(p => p.featured) ?? live[0]
+  const hero = live.find(p => p.id === settings.heroProductId) ?? live.find(p => p.featured && photoOf(p)) ?? live.find(p => photoOf(p)) ?? live[0]
 
   return (
     <>
@@ -55,7 +55,7 @@ export function Home() {
         </div>
         <div className="cat-grid" data-stagger>
           {cats.map(c => {
-            const sample = live.find(p => p.categoryId === c.id)
+            const sample = live.find(p => p.categoryId === c.id && photoOf(p)) ?? live.find(p => p.categoryId === c.id)
             const n = live.filter(p => p.categoryId === c.id).length
             return (
               <Link key={c.id} to={`/categoria/${c.slug}`} className="cat-tile">

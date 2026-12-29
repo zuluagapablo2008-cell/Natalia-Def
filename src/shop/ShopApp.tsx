@@ -94,8 +94,8 @@ function Header() {
       )}
       <HScroll as="nav" wrapClass="hs-hdr-chips" className="hdr-chips glider" scrollRef={chipsRef} active={pathname} aria-label="Categorías">
         <NavLink to="/tienda" end>Todo</NavLink>
-        <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
+        <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
       </HScroll>
     </header>
   )

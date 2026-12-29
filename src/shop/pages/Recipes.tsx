@@ -29,7 +29,7 @@ function RecipeImage({ recipe }: { recipe: Recipe }) {
   const catalog = useCatalog()
   const main = recipe.products[0]
   const p = catalog.products.find(x => x.id === main.id)
-  const fallback = { images: [], name: recipe.title, categoryId: REAL_PRODUCTS.find(x => x.id === main.id)?.categoryId ?? 'pescados' }
+  const fallback = { id: main.id, images: [], name: recipe.title, categoryId: REAL_PRODUCTS.find(x => x.id === main.id)?.categoryId ?? 'pescados' }
   return <ProductImage product={p ?? fallback} />
 }
 

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCatalog } from '../../data/hooks.tsx'
 import { fromPrice, sellable } from '../../domain/pricing.ts'
 import { matches } from '../../domain/util.ts'
@@ -12,6 +12,10 @@ export function Catalog() {
   const catalog = useCatalog()
   const { slug } = useParams()
   const [params, setParams] = useSearchParams()
+  const navigate = useNavigate()
+  const categories = catalog.categories
+    .filter(c => catalog.products.some(p => p.categoryId === c.id && sellable(p, catalog)))
+    .sort((a, b) => a.position - b.position)
   const q = params.get('q') ?? ''
   const [sort, setSort] = useState<Sort>('destacados')
 
@@ -42,6 +46,16 @@ export function Catalog() {
           <h1 className="display h-page">{title}</h1>
           <p className="faint">{list.length} {list.length === 1 ? 'producto' : 'productos'}</p>
         </div>
+        <div className="cat-tools">
+        <label className="sort">
+          <span className="faint">Categoría</span>
+          <select className="select" value={category?.slug ?? ''} aria-label="Categoría"
+            onChange={e => navigate(e.target.value === 'recetas' ? '/recetas' : e.target.value ? `/categoria/${e.target.value}` : '/tienda')}>
+            <option value="">Todas</option>
+            {categories.map(c => <option key={c.id} value={c.slug}>{c.name}</option>)}
+            <option value="recetas">Recetas</option>
+          </select>
+        </label>
         <label className="sort">
           <span className="faint">Ordenar</span>
           <select className="select" value={sort} onChange={e => setSort(e.target.value as Sort)}>
@@ -51,6 +65,7 @@ export function Catalog() {
             <option value="nombre">Nombre</option>
           </select>
         </label>
+        </div>
       </div>
       {list.length ? (
         <div className="pgrid" data-stagger key={`${slug ?? ""}|${q}|${sort}`}>{list.map(p => <ProductCard key={p.id} product={p} />)}</div>

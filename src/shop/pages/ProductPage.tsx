@@ -28,6 +28,7 @@ export function ProductPage() {
   const [presId, setPresId] = useState<string | null>(null)
   const [img, setImg] = useState(0)
   const [amount, setAmount] = useState(1)
+  const [added, setAdded] = useState<string | null>(null)
   const [buyRef, passed] = usePassed<HTMLDivElement>()
 
   if (!product || !sellable(product, catalog)) {
@@ -54,6 +55,7 @@ export function ProductPage() {
   const pickAmount = (v: number) => setAmount(Math.min(MAX_QTY, Math.max(1, v)))
   const add = () => {
     cart.add(product.id, pres.id, amount)
+    setAdded(amountLabel(pres.label, amount))
     setAmount(1)
     void flyToCart(document.querySelector('.pd-main'))
   }
@@ -111,10 +113,13 @@ export function ProductPage() {
             </button>
           </div>
           {inCart > 0 && canAdd && (
-            <p className="pd-incart-note">
-              <Icon name="check" size={16} /> Ya tienes {amountLabel(pres.label, inCart)} en tu carrito.
-              <button className="link" onClick={() => cart.setOpen(true)}>Ver carrito</button>
-            </p>
+            <div className="pd-incart-note">
+              <span><Icon name="check" size={16} /> Ya tienes {amountLabel(pres.label, inCart)} en tu carrito.</span>
+              <div className="pd-next">
+                <Link to="/tienda" className="btn btn-primary"><Icon name="plus" size={17} /> Agregar más productos</Link>
+                <button className="btn btn-ghost" onClick={() => cart.setOpen(true)}>Ver carrito</button>
+              </div>
+            </div>
           )}
           {presOut && <p className="pd-out">Esta presentación se agotó. Escríbenos por WhatsApp para saber cuándo vuelve.</p>}
           {!presOut && !priced && <p className="pd-note">Estamos confirmando el precio. Escríbenos por WhatsApp y te lo damos de una vez.</p>}
@@ -142,6 +147,19 @@ export function ProductPage() {
         </section>
       )}
 
+      {added && (
+        <div className="pd-added" role="status">
+          <div className="pd-added-top">
+            <span className="pd-added-check"><Icon name="check" size={16} /></span>
+            <span><strong>Agregaste {added}</strong> de {product.name}</span>
+            <button className="pd-added-x" onClick={() => setAdded(null)} aria-label="Cerrar"><Icon name="close" size={16} /></button>
+          </div>
+          <div className="pd-added-btns">
+            <Link to="/tienda" className="btn btn-accent"><Icon name="plus" size={17} /> Agregar más productos</Link>
+            <button className="btn btn-ghost" onClick={() => { setAdded(null); cart.setOpen(true) }}>Ver carrito</button>
+          </div>
+        </div>
+      )}
       <div className={`pd-sticky ${passed ? 'show' : ''}`} aria-hidden={!passed || undefined}>
         <div className="pd-sticky-img"><ProductImage product={product} /></div>
         <div className="pd-sticky-info">
