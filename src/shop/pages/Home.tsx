@@ -45,8 +45,14 @@ export function Home() {
           </div>
         </div>
       </section>
+      <svg className="home-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+        <path className="hw-back" d="M0 58 C 240 8 480 8 720 46 S 1200 102 1440 40 V120 H0 Z" />
+        <path className="hw-front" d="M0 86 C 260 40 520 44 760 76 S 1220 112 1440 70 V120 H0 Z" />
+      </svg>
+      </div>
 
-      <section className="wrap home-cats">
+      <div className="home-light">
+      <section className="wrap section home-cats">
         <div className="sec-head" data-reveal>
           <h2 className="display h-sec">Compra por <em>categoría</em></h2>
           <Link to="/tienda" className="home-all">Ver catálogo completo <Icon name="right" size={16} /></Link>
@@ -67,9 +73,7 @@ export function Home() {
           })}
         </div>
       </section>
-      </div>
 
-      <div className="home-light">
       <section className="wrap section">
         <div className="sec-head" data-reveal>
           <h2 className="display h-sec">Los más <em>pedidos</em></h2>

@@ -771,17 +771,17 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 .hc-b { right: 0; top: 0; width: 40%; height: 44%; border-radius: 26px; border: 5px solid var(--brand); }
 .hc-c { right: 6%; bottom: 0; width: 46%; height: 46%; border-radius: 26px; border: 5px solid var(--brand); }
 .hc-badge { position: absolute; left: 52%; top: -2%; width: 84px; height: 84px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 14px; line-height: 1.1; transform: rotate(-10deg); box-shadow: 0 12px 28px rgb(0 0 0 / 25%); }
-.home-cats { padding-top: 8px; padding-bottom: 64px; }
-.home-cats .h-sec { color: var(--brand-ink); }
-.home-cats .cat-tile { background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 12%); color: var(--brand-ink); }
-.home-cats .cat-tile:hover { border-color: var(--accent); }
-.home-cats .cat-text .faint { color: var(--coral-light); }
-.home-all { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--coral-light); font-weight: 800; font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
-.home-all:hover { color: var(--brand-ink); }
+.home-all { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--brand); font-weight: 800; font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
+.home-all:hover { color: var(--accent-2); }
+/* Paso del petróleo al crema: un degradado suave que termina en dos olas */
+.home-dark { background: linear-gradient(180deg, var(--brand) 0, var(--brand) 62%, #17505a 100%); }
+.home-wave { display: block; width: 100%; height: clamp(56px, 8vw, 110px); margin-top: -1px; }
+.hw-back { fill: var(--bg); opacity: .28; }
+.hw-front { fill: var(--bg); }
 
 /* El resto de la portada sobre crema, que sube un poco sobre el petróleo */
-.home-light { position: relative; background: var(--bg); border-radius: 30px 30px 0 0; margin-top: -30px; }
-.home-light > .section:first-child { padding-top: 36px; }
+.home-light { position: relative; background: var(--bg); margin-top: -1px; }
+.home-light > .section:first-child { padding-top: 8px; }
 
 /* Tarjetas de producto oscuras */
 .pcard { background: var(--brand); color: var(--brand-ink); border: 0; padding: 8px; border-radius: 22px; }
@@ -813,12 +813,9 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
   .hc-badge { width: 70px; height: 70px; font-size: 12.5px; }
   .home-dark .hero-cta { order: 5; margin: 0; }
   .home-dark .hero-trust { order: 6; margin-top: 2px; }
-  .home-cats { padding-bottom: 54px; }
   .home-cats .sec-head { flex-wrap: wrap; row-gap: 6px; }
   .home-cats .cat-text { padding: 10px 12px 12px; }
   .home-cats .cat-text strong { font-size: 15px; }
-  .home-light { border-radius: 26px 26px 0 0; margin-top: -26px; }
-  .home-light > .section:first-child { padding-top: 28px; }
   .recipes-band { padding: 22px 16px 18px; border-radius: 26px; }
 }
 @media (max-width: 700px) {
