@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom'
 import { useCatalog } from '../../data/hooks.tsx'
-import { sellable } from '../../domain/pricing.ts'
+import { fromPrice, isPriced, sellable } from '../../domain/pricing.ts'
+import { money } from '../../domain/util.ts'
+import { HScroll } from '../../ui/HScroll.tsx'
 import { Icon } from '../../ui/Icon.tsx'
 import { photoOf, ProductImage } from '../../ui/ProductImage.tsx'
 import { RECIPES } from '../../domain/recipes.ts'
@@ -22,6 +24,7 @@ export function Home() {
 
   return (
     <>
+      <div className="home-dark">
       <section className="hero">
         <div className="wrap hero-grid">
           <div className="hero-copy hero-in">
@@ -41,19 +44,19 @@ export function Home() {
             <Link to={`/producto/${hero.slug}`} className="hero-visual hero-in-2" aria-label={hero.name}>
               <div className="hero-plate"><ProductImage product={hero} /></div>
               <div className="hero-tag">
-                <span className="faint">Más pedido</span>
-                <strong>{hero.name}</strong>
+                <span className="faint">{hero.name}</span>
+                {isPriced(hero) ? <strong className="num">{money(fromPrice(hero))}</strong> : <strong>Más pedido</strong>}
               </div>
             </Link>
           )}
         </div>
       </section>
 
-      <section className="wrap section">
+      <section className="wrap home-cats">
         <div className="sec-head" data-reveal>
           <h2 className="display h-sec">Compra por <em>categoría</em></h2>
         </div>
-        <div className="cat-grid" data-stagger>
+        <HScroll className="cat-row" aria-label="Categorías">
           {cats.map(c => {
             const sample = live.find(p => p.categoryId === c.id && photoOf(p)) ?? live.find(p => p.categoryId === c.id)
             const n = live.filter(p => p.categoryId === c.id).length
@@ -67,9 +70,12 @@ export function Home() {
               </Link>
             )
           })}
-        </div>
+        </HScroll>
+        <Link to="/tienda" className="btn btn-accent btn-lg home-all">Ver catálogo completo <Icon name="right" size={18} /></Link>
       </section>
+      </div>
 
+      <div className="home-light">
       <section className="wrap section">
         <div className="sec-head" data-reveal>
           <h2 className="display h-sec">Los más <em>pedidos</em></h2>
@@ -81,12 +87,14 @@ export function Home() {
       </section>
 
       <section className="wrap section">
-        <div className="sec-head" data-reveal>
-          <h2 className="display h-sec">Ideas para <em>cocinar</em></h2>
-          <Link to="/recetas" className="link">Ver recetas</Link>
-        </div>
-        <div className="rgrid" data-stagger>
-          {ideas.map(r => <RecipeCard key={r.slug} recipe={r} />)}
+        <div className="recipes-band">
+          <div className="sec-head" data-reveal>
+            <h2 className="display h-sec">Ideas para <em>cocinar</em></h2>
+            <Link to="/recetas" className="link">Ver recetas</Link>
+          </div>
+          <div className="rgrid" data-stagger>
+            {ideas.map(r => <RecipeCard key={r.slug} recipe={r} />)}
+          </div>
         </div>
       </section>
 
@@ -100,6 +108,7 @@ export function Home() {
           </ol>
         </div>
       </section>
+      </div>
     </>
   )
 }

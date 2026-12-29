@@ -63,7 +63,7 @@ function Header() {
   return (
     <header className="hdr">
       <div className="hdr-row wrap">
-        <Link to="/" aria-label="Inicio"><Logo /></Link>
+        <Link to="/" aria-label="Inicio"><Logo light /></Link>
         <HScroll as="nav" wrapClass="hs-hdr-nav" className="hdr-nav glider" scrollRef={navRef} active={pathname} aria-label="Categorías">
           <NavLink to="/tienda" end>Todo</NavLink>
           {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}

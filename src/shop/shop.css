@@ -725,3 +725,103 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 }
 @keyframes pd-added-in { from { opacity: 0; transform: translateY(16px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .pd-added { animation: none; } }
+
+/* ===================================================== Opción 1, Noche de mar
+ * La misma paleta de siempre, petróleo, coral y crema, usada con más fuerza:
+ * encabezado y portada en petróleo, tarjetas oscuras y fondo crema en vez de blanco. */
+:root { --bg: #f4efe8; --surface-2: #ebe3d7; --line: #e0d5c6; --coral-light: #f5a083; --deep: #0a2e35; --on-accent: #0a2a30; }
+.btn-accent { color: var(--on-accent); }
+
+/* Encabezado */
+.hdr { background: rgb(14 59 67 / 97%); border-bottom-color: transparent; color: var(--brand-ink); }
+.hdr-nav a, .hdr-chips a { color: rgb(251 248 244 / 80%); }
+.hdr-nav a:hover, .hdr-chips a:hover { color: var(--brand-ink); background: rgb(255 255 255 / 8%); }
+.hdr .glider::before { background: var(--accent); }
+.hdr-nav a.active, .hdr-chips a.active { color: var(--on-accent); background: var(--accent); }
+.hdr-nav a.nav-recipes, .hdr-chips a.nav-recipes { color: var(--coral-light); }
+.hdr-nav a.nav-recipes.active, .hdr-chips a.nav-recipes.active { color: var(--on-accent); }
+.hdr .icon-btn { color: var(--brand-ink); }
+.hdr .icon-btn:hover { background: rgb(255 255 255 / 10%); }
+.hdr-orders { color: rgb(251 248 244 / 85%); }
+.hdr-orders:hover { background: rgb(255 255 255 / 10%); color: var(--brand-ink); }
+.hdr-orders-dot { border-color: var(--brand); }
+.cart-btn { background: var(--accent); color: var(--on-accent); }
+.cart-count { background: var(--brand-ink); color: var(--brand); border-color: var(--brand); }
+.hdr-fav-n { background: var(--accent); color: var(--on-accent); }
+.hdr-search { color: rgb(251 248 244 / 70%); }
+@media (max-width: 860px) {
+  .hdr-chips a { background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 14%); }
+  .hdr-chips a.active { border-color: var(--accent); }
+}
+
+/* Portada y categorías sobre petróleo */
+.home-dark { background: var(--brand); color: var(--brand-ink); }
+.home-dark .hero { background: radial-gradient(70% 90% at 92% 0%, rgb(240 123 90 / 16%), transparent 62%); }
+.home-dark .hero-title { color: var(--brand-ink); }
+.home-dark .display em { color: var(--coral-light); }
+.home-dark .hero-text { color: rgb(251 248 244 / 80%); }
+.home-dark .eyebrow { padding: 7px 12px; border-radius: 999px; background: var(--deep); border: 1px solid #24555c; color: var(--coral-light); letter-spacing: .06em; font-size: 12px; }
+.home-dark .hero-trust { color: rgb(251 248 244 / 82%); }
+.home-dark .hero-trust svg { color: var(--coral-light); }
+.home-dark .hero-plate { aspect-ratio: 1 / .92; border-radius: 32px; box-shadow: 0 30px 60px rgb(0 0 0 / 28%); }
+.home-dark .hero-visual:hover .hero-plate { transform: scale(1.02); }
+.home-dark .hero-tag { left: auto; right: 16px; bottom: 16px; background: var(--brand-ink); color: var(--brand); }
+.home-dark .hero-tag .faint { color: var(--ink-2); }
+.home-dark .hero-tag strong { font-family: var(--font-display); font-size: 20px; }
+.home-cats { padding-top: 8px; padding-bottom: 64px; }
+.home-cats .h-sec { color: var(--brand-ink); }
+.cat-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; }
+.cat-row .cat-tile { flex: 0 0 clamp(150px, 21vw, 230px); background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 12%); color: var(--brand-ink); }
+.cat-row .cat-tile:hover { border-color: var(--accent); }
+.cat-row .cat-text .faint { color: var(--coral-light); }
+.home-all { margin-top: 22px; display: inline-flex; }
+
+/* El resto de la portada sobre crema, que sube un poco sobre el petróleo */
+.home-light { position: relative; background: var(--bg); border-radius: 30px 30px 0 0; margin-top: -30px; }
+.home-light > .section:first-child { padding-top: 36px; }
+
+/* Tarjetas de producto oscuras */
+.pcard { background: var(--brand); color: var(--brand-ink); border: 0; padding: 8px; border-radius: 22px; }
+.pcard-img { border-radius: 16px; }
+.pcard-body { padding: 12px 8px 6px; }
+.pcard-name { color: var(--brand-ink); }
+.pcard-pres { color: var(--coral-light); font-weight: 700; }
+.pcard-price { color: var(--brand-ink); }
+.pcard-price small { color: var(--coral-light); }
+.pcard-add { background: var(--accent); color: var(--on-accent); border-radius: 14px; }
+.pcard-add:hover { background: var(--coral-light); }
+.pcard-add-soft { background: rgb(255 255 255 / 10%); color: var(--brand-ink); }
+.pcard-soon { color: rgb(251 248 244 / 72%); }
+.pcard-soldout { color: rgb(251 248 244 / 65%); }
+
+/* Recetas en un bloque coral */
+.recipes-band { background: var(--accent); color: var(--on-accent); border-radius: 30px; padding: 28px; }
+.recipes-band .h-sec, .recipes-band .display em, .recipes-band .link { color: var(--on-accent); }
+
+@media (max-width: 860px) {
+  .home-dark .hero-grid { display: flex; flex-direction: column; align-items: stretch; gap: 16px; padding-top: 14px; padding-bottom: 26px; }
+  .home-dark .hero-copy { display: contents; }
+  .home-dark .eyebrow { display: inline-flex; align-self: flex-start; order: 1; }
+  .home-dark .hero-title { order: 2; font-size: 40px; margin: 0; }
+  .home-dark .hero-text { order: 3; }
+  .home-dark .hero-visual { order: 4; width: 100%; max-width: none; justify-self: auto; }
+  .home-dark .hero-plate { aspect-ratio: 16 / 11; border-radius: 28px; }
+  .home-dark .hero-tag { right: 12px; bottom: 12px; padding: 8px 14px; font-size: 12px; }
+  .home-dark .hero-tag strong { font-size: 19px; }
+  .home-dark .hero-cta { order: 5; margin: 0; }
+  .home-dark .hero-trust { order: 6; margin-top: 2px; }
+  .home-cats { padding-bottom: 54px; }
+  .cat-row { gap: 10px; }
+  .cat-row .cat-tile { flex-basis: 136px; }
+  .cat-row .cat-text { padding: 10px 12px 12px; }
+  .cat-row .cat-text strong { font-size: 15px; }
+  .home-all { display: flex; width: 100%; justify-content: center; }
+  .home-light { border-radius: 26px 26px 0 0; margin-top: -26px; }
+  .home-light > .section:first-child { padding-top: 28px; }
+  .recipes-band { padding: 22px 16px 18px; border-radius: 26px; }
+}
+@media (max-width: 700px) {
+  .pcard { padding: 6px; border-radius: 20px; }
+  .pcard-body { padding: 10px 6px 4px; }
+  .pcard-add { width: 40px; height: 40px; border-radius: 12px; }
+}
