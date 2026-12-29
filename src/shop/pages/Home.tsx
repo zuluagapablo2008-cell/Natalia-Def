@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useCatalog } from '../../data/hooks.tsx'
-import { fromPrice, isPriced, sellable } from '../../domain/pricing.ts'
-import { money } from '../../domain/util.ts'
-import { HScroll } from '../../ui/HScroll.tsx'
+import { sellable } from '../../domain/pricing.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { photoOf, ProductImage } from '../../ui/ProductImage.tsx'
 import { RECIPES } from '../../domain/recipes.ts'
@@ -20,7 +18,6 @@ export function Home() {
   const cats = catalog.categories.filter(c => live.some(p => p.categoryId === c.id)).sort((a, b) => a.position - b.position)
   const ideas = RECIPES.filter(r => HOME_RECIPES.includes(r.slug))
   const { settings } = catalog
-  const hero = live.find(p => p.id === settings.heroProductId) ?? live.find(p => p.featured && photoOf(p)) ?? live.find(p => photoOf(p)) ?? live[0]
 
   return (
     <>
@@ -40,23 +37,21 @@ export function Home() {
               <li><Icon name="shield" size={18} /> Pago seguro</li>
             </ul>
           </div>
-          {hero && (
-            <Link to={`/producto/${hero.slug}`} className="hero-visual hero-in-2" aria-label={hero.name}>
-              <div className="hero-plate"><ProductImage product={hero} /></div>
-              <div className="hero-tag">
-                <span className="faint">{hero.name}</span>
-                {isPriced(hero) ? <strong className="num">{money(fromPrice(hero))}</strong> : <strong>Más pedido</strong>}
-              </div>
-            </Link>
-          )}
+          <div className="hero-collage hero-in-2" aria-hidden="true">
+            <img className="hc-a" src="/fotos/salmon-porcionado.webp" alt="" />
+            <img className="hc-b" src="/fotos/camaron-grande.webp" alt="" />
+            <img className="hc-c" src="/fotos/langostino-16-20.webp" alt="" />
+            <span className="hc-badge">Llega<br />en frío</span>
+          </div>
         </div>
       </section>
 
       <section className="wrap home-cats">
         <div className="sec-head" data-reveal>
           <h2 className="display h-sec">Compra por <em>categoría</em></h2>
+          <Link to="/tienda" className="home-all">Ver catálogo completo <Icon name="right" size={16} /></Link>
         </div>
-        <HScroll className="cat-row" aria-label="Categorías">
+        <div className="cat-grid" data-stagger>
           {cats.map(c => {
             const sample = live.find(p => p.categoryId === c.id && photoOf(p)) ?? live.find(p => p.categoryId === c.id)
             const n = live.filter(p => p.categoryId === c.id).length
@@ -70,8 +65,7 @@ export function Home() {
               </Link>
             )
           })}
-        </HScroll>
-        <Link to="/tienda" className="btn btn-accent btn-lg home-all">Ver catálogo completo <Icon name="right" size={18} /></Link>
+        </div>
       </section>
       </div>
 

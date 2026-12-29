@@ -734,11 +734,12 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 
 /* Encabezado */
 .hdr { background: rgb(14 59 67 / 97%); border-bottom-color: transparent; color: var(--brand-ink); }
-.hdr-nav a, .hdr-chips a { color: rgb(251 248 244 / 80%); }
-.hdr-nav a:hover, .hdr-chips a:hover { color: var(--brand-ink); background: rgb(255 255 255 / 8%); }
+.hdr-nav { gap: 6px; }
+.hdr-nav a, .hdr-chips a { color: var(--brand); background: #fff; }
+.hdr-nav a:hover, .hdr-chips a:hover { color: var(--brand); background: var(--brand-ink); }
 .hdr .glider::before { background: var(--accent); }
 .hdr-nav a.active, .hdr-chips a.active { color: var(--on-accent); background: var(--accent); }
-.hdr-nav a.nav-recipes, .hdr-chips a.nav-recipes { color: var(--coral-light); }
+.hdr-nav a.nav-recipes, .hdr-chips a.nav-recipes { color: #b8492a; }
 .hdr-nav a.nav-recipes.active, .hdr-chips a.nav-recipes.active { color: var(--on-accent); }
 .hdr .icon-btn { color: var(--brand-ink); }
 .hdr .icon-btn:hover { background: rgb(255 255 255 / 10%); }
@@ -750,7 +751,7 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 .hdr-fav-n { background: var(--accent); color: var(--on-accent); }
 .hdr-search { color: rgb(251 248 244 / 70%); }
 @media (max-width: 860px) {
-  .hdr-chips a { background: rgb(255 255 255 / 7%); border: 1px solid rgb(255 255 255 / 14%); }
+  .hdr-chips a { background: #fff; border: 1px solid #fff; }
   .hdr-chips a.active { border-color: var(--accent); }
 }
 
@@ -763,18 +764,20 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
 .home-dark .eyebrow { padding: 7px 12px; border-radius: 999px; background: var(--deep); border: 1px solid #24555c; color: var(--coral-light); letter-spacing: .06em; font-size: 12px; }
 .home-dark .hero-trust { color: rgb(251 248 244 / 82%); }
 .home-dark .hero-trust svg { color: var(--coral-light); }
-.home-dark .hero-plate { aspect-ratio: 1 / .92; border-radius: 32px; box-shadow: 0 30px 60px rgb(0 0 0 / 28%); }
-.home-dark .hero-visual:hover .hero-plate { transform: scale(1.02); }
-.home-dark .hero-tag { left: auto; right: 16px; bottom: 16px; background: var(--brand-ink); color: var(--brand); }
-.home-dark .hero-tag .faint { color: var(--ink-2); }
-.home-dark .hero-tag strong { font-family: var(--font-display); font-size: 20px; }
+/* Portada: composición de fotos, sin producto ni precio */
+.hero-collage { position: relative; aspect-ratio: 1 / .9; }
+.hero-collage img { position: absolute; object-fit: cover; box-shadow: 0 24px 50px rgb(0 0 0 / 30%); }
+.hc-a { left: 0; top: 4%; width: 66%; height: 78%; border-radius: 32px; }
+.hc-b { right: 0; top: 0; width: 40%; height: 44%; border-radius: 26px; border: 5px solid var(--brand); }
+.hc-c { right: 6%; bottom: 0; width: 46%; height: 46%; border-radius: 26px; border: 5px solid var(--brand); }
+.hc-badge { position: absolute; left: 52%; top: -2%; width: 84px; height: 84px; border-radius: 50%; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; text-align: center; font-family: var(--font-display); font-weight: 800; font-size: 14px; line-height: 1.1; transform: rotate(-10deg); box-shadow: 0 12px 28px rgb(0 0 0 / 25%); }
 .home-cats { padding-top: 8px; padding-bottom: 64px; }
 .home-cats .h-sec { color: var(--brand-ink); }
-.cat-row { display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; }
-.cat-row .cat-tile { flex: 0 0 clamp(150px, 21vw, 230px); background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 12%); color: var(--brand-ink); }
-.cat-row .cat-tile:hover { border-color: var(--accent); }
-.cat-row .cat-text .faint { color: var(--coral-light); }
-.home-all { margin-top: 22px; display: inline-flex; }
+.home-cats .cat-tile { background: rgb(255 255 255 / 6%); border: 1px solid rgb(255 255 255 / 12%); color: var(--brand-ink); }
+.home-cats .cat-tile:hover { border-color: var(--accent); }
+.home-cats .cat-text .faint { color: var(--coral-light); }
+.home-all { display: inline-flex; align-items: center; gap: 4px; flex: none; color: var(--coral-light); font-weight: 800; font-size: 14.5px; text-decoration: underline; text-underline-offset: 3px; }
+.home-all:hover { color: var(--brand-ink); }
 
 /* El resto de la portada sobre crema, que sube un poco sobre el petróleo */
 .home-light { position: relative; background: var(--bg); border-radius: 30px 30px 0 0; margin-top: -30px; }
@@ -804,18 +807,16 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
   .home-dark .eyebrow { display: inline-flex; align-self: flex-start; order: 1; }
   .home-dark .hero-title { order: 2; font-size: 40px; margin: 0; }
   .home-dark .hero-text { order: 3; }
-  .home-dark .hero-visual { order: 4; width: 100%; max-width: none; justify-self: auto; }
-  .home-dark .hero-plate { aspect-ratio: 16 / 11; border-radius: 28px; }
-  .home-dark .hero-tag { right: 12px; bottom: 12px; padding: 8px 14px; font-size: 12px; }
-  .home-dark .hero-tag strong { font-size: 19px; }
+  .hero-collage { order: 4; aspect-ratio: 16 / 12; margin-top: 6px; }
+  .hc-a { border-radius: 26px; }
+  .hc-b, .hc-c { border-radius: 20px; border-width: 4px; }
+  .hc-badge { width: 70px; height: 70px; font-size: 12.5px; }
   .home-dark .hero-cta { order: 5; margin: 0; }
   .home-dark .hero-trust { order: 6; margin-top: 2px; }
   .home-cats { padding-bottom: 54px; }
-  .cat-row { gap: 10px; }
-  .cat-row .cat-tile { flex-basis: 136px; }
-  .cat-row .cat-text { padding: 10px 12px 12px; }
-  .cat-row .cat-text strong { font-size: 15px; }
-  .home-all { display: flex; width: 100%; justify-content: center; }
+  .home-cats .sec-head { flex-wrap: wrap; row-gap: 6px; }
+  .home-cats .cat-text { padding: 10px 12px 12px; }
+  .home-cats .cat-text strong { font-size: 15px; }
   .home-light { border-radius: 26px 26px 0 0; margin-top: -26px; }
   .home-light > .section:first-child { padding-top: 28px; }
   .recipes-band { padding: 22px 16px 18px; border-radius: 26px; }
