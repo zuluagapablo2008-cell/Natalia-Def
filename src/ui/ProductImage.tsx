@@ -73,7 +73,7 @@ function Art({ kind }: { kind: string }) {
  * Fotos provisionales de la tienda, en public/fotos, para los productos que todavía no tienen
  * foto subida desde el panel. En cuanto la dueña sube una, se usa la suya.
  */
-const STOCK_PHOTOS = new Set(['atun-cubos', 'atun-steak', 'basa-filete', 'camaron-grande', 'camaron-mediano', 'deditos-tilapia-apanados', 'langostino-16-20', 'palmito-surimi', 'salmon-cubos', 'salmon-porcionado', 'tilapia-filete-5-7', 'trucha-mariposa'])
+const STOCK_PHOTOS = new Set(['atun-cubos', 'atun-steak', 'basa-filete', 'camaron-grande', 'camaron-mediano', 'deditos-tilapia-apanados', 'langostino-16-20', 'palmito-surimi', 'salmon-cubos', 'salmon-porcionado', 'tilapia-filete-5-7', 'trucha-mariposa', 'calamar-anillos-crudos', 'camarones-apanados', 'calamar-anillos-apanados', 'gyozas-cerdo', 'gyozas-camaron', 'papas-francesas'])
 
 type ImageProduct = Pick<Product, 'images' | 'categoryId' | 'name'> & { id?: string }
 
