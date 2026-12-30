@@ -823,3 +823,70 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
   .pcard-body { padding: 10px 6px 4px; }
   .pcard-add { width: 40px; height: 40px; border-radius: 12px; }
 }
+
+/* Recetas fuera de la fila de categorías: pequeño, siempre a la vista, sin competir con ellas. */
+.hdr-recipes { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--coral-light); white-space: nowrap; transition: background .15s, color .15s; }
+.hdr-recipes:hover { background: rgb(255 255 255 / 10%); color: var(--brand-ink); }
+.hdr-recipes.active { color: var(--brand-ink); background: rgb(255 255 255 / 12%); }
+.hdr-chips-row { display: none; }
+@media (max-width: 1240px) {
+  .hdr-recipes-top { display: none; }
+  .hdr-chips-row { display: flex; align-items: center; }
+  .hdr-chips-row .hs-hdr-chips { flex: 1; min-width: 0; }
+  .hdr-chips-row .hdr-chips { padding-right: 12px; }
+  .hdr-chips-row .hdr-recipes { margin: 0 14px 12px 0; padding-left: 12px; border-left: 1px solid rgb(255 255 255 / 18%); border-radius: 0; }
+  .hdr-chips-row .hdr-recipes.active, .hdr-chips-row .hdr-recipes:hover { background: none; color: var(--brand-ink); }
+}
+
+/* Así de fácil: un salmón con su cuchillo nada de un paso al siguiente y enciende cada uno. */
+.steps-wrap { position: relative; }
+.steps-track { position: relative; height: 64px; margin-top: 18px; }
+.steps-track::before { content: ""; position: absolute; left: 16.66%; right: 16.66%; top: 50%; border-top: 2px dashed rgb(251 248 244 / 22%); }
+.steps-dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--brand); border: 2px solid var(--coral-light); }
+.steps-dot:nth-child(1) { left: 16.66%; } .steps-dot:nth-child(2) { left: 50%; } .steps-dot:nth-child(3) { left: 83.33%; }
+.steps-swim { position: absolute; top: 50%; left: 16.66%; width: 132px; height: 52px; margin: -28px 0 0 -84px; animation: swim-x 9s ease-in-out infinite; }
+.steps-swim svg { width: 132px; height: 52px; overflow: visible; animation: swim-bob 1.3s ease-in-out infinite; }
+.sw-tail { transform-origin: 60px 24px; animation: swim-tail .45s ease-in-out infinite alternate; }
+.sw-knife { animation: swim-knife 1.3s ease-in-out infinite; }
+.steps-wrap .steps { margin-top: 6px; }
+.steps li { transition: background .3s, border-color .3s; }
+.steps li { animation: step-on 9s ease-in-out infinite; }
+.steps li:nth-child(2) { animation-delay: 3s; }
+.steps li:nth-child(3) { animation-delay: 6s; }
+.steps li .step-n { animation: step-n-on 9s ease-in-out infinite; animation-delay: inherit; }
+@keyframes swim-x {
+  0% { left: 16.66%; opacity: 0; } 5% { opacity: 1; } 22% { left: 16.66%; }
+  33.3% { left: 50%; } 55.5% { left: 50%; } 66.6% { left: 83.33%; }
+  88% { left: 83.33%; opacity: 1; } 95%, 100% { left: 83.33%; opacity: 0; }
+}
+@keyframes swim-y {
+  0% { top: 16.66%; opacity: 0; } 5% { opacity: 1; } 22% { top: 16.66%; }
+  33.3% { top: 50%; } 55.5% { top: 50%; } 66.6% { top: 83.33%; }
+  88% { top: 83.33%; opacity: 1; } 95%, 100% { top: 83.33%; opacity: 0; }
+}
+@keyframes swim-bob { 50% { transform: translateY(-3px); } }
+@keyframes swim-tail { from { transform: scaleY(.8) rotate(-6deg); } to { transform: scaleY(1.05) rotate(6deg); } }
+@keyframes swim-knife { 50% { transform: translate(2px, 2px) rotate(-4deg); } }
+@keyframes step-on {
+  0%, 20% { background: rgb(240 123 90 / 18%); border-color: var(--accent); box-shadow: 0 10px 30px rgb(240 123 90 / 18%); }
+  26%, 100% { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 12%); box-shadow: none; }
+}
+@keyframes step-n-on {
+  0%, 20% { transform: scale(1.12); box-shadow: 0 0 0 6px rgb(240 123 90 / 25%); }
+  26%, 100% { transform: none; box-shadow: none; }
+}
+@media (max-width: 760px) {
+  .steps-wrap { padding-left: 50px; }
+  .steps-track { position: absolute; left: 0; top: 0; bottom: 0; width: 40px; height: auto; margin: 0; }
+  .steps-track::before { left: 50%; right: auto; top: 16.66%; bottom: 16.66%; border-top: 0; border-left: 2px dashed rgb(251 248 244 / 22%); }
+  .steps-dot { left: 50% !important; top: auto; margin: -6px 0 0 -6px; }
+  .steps-dot:nth-child(1) { top: 16.66%; } .steps-dot:nth-child(2) { top: 50%; } .steps-dot:nth-child(3) { top: 83.33%; }
+  .steps-swim { left: 50%; top: 16.66%; width: 96px; height: 38px; margin: -19px 0 0 -48px; transform: rotate(90deg); animation-name: swim-y; }
+  .steps-swim svg { width: 96px; height: 38px; }
+  .steps-wrap { margin-top: 28px; }
+  .steps-wrap .steps { margin-top: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .steps-swim, .steps-swim svg, .sw-tail, .sw-knife, .steps li, .steps li .step-n { animation: none; }
+  .steps-swim { opacity: 1; }
+}

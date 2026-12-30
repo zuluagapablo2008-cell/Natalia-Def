@@ -69,8 +69,8 @@ const BASE: RecipeBase[] = [
     tag: 'Mariscos', minutes: 20, servings: 4, level: 'Fácil',
     products: [{ id: 'camaron-grande', name: 'Camarón grande crudo', amount: '500 gramos' }],
     ingredients: [
-      '8 dientes de ajo', 'Media taza de aceite de oliva', '1 ají pequeño o una pizca de ají en hojuelas',
-      '1 cucharada de perejil picado', 'Jugo de medio limón', 'Sal', 'Pan baguette para acompañar',
+      '8 dientes de ajo', 'Media taza de aceite de oliva', '2 chiles secos enteros o una pizca de ají en hojuelas',
+      '1 cucharada de perejil o cilantro picado', 'Jugo de medio limón y limones para servir', 'Sal', 'Pan baguette para acompañar',
     ],
     steps: [
       'Descongela el camarón en la nevera. Antes de cocinarlo, sécalo muy bien con toallas de papel.',
@@ -89,7 +89,7 @@ const BASE: RecipeBase[] = [
     tag: 'Mariscos', minutes: 45, servings: 4, level: 'Media',
     products: [{ id: 'camaron-mediano', name: 'Camarón mediano crudo', amount: '500 gramos' }],
     ingredients: [
-      '2 tazas de arroz', '4 tazas de caldo o agua caliente', '1 cebolla cabezona', '1 pimentón rojo',
+      '2 tazas de arroz', '4 tazas de caldo o agua caliente', '1 cebolla cabezona', '1 pimentón rojo', 'Media taza de arvejas',
       '3 dientes de ajo', '2 tomates', '1 tallo de cebolla larga', '1 cucharadita de color o achiote',
       '2 cucharadas de salsa negra o salsa de soya, opcional', 'Cilantro picado', 'Aceite, sal y pimienta',
       'Limón, aguacate y patacones para acompañar',
@@ -132,9 +132,9 @@ const BASE: RecipeBase[] = [
     tag: 'Mariscos', minutes: 25, servings: 4, level: 'Fácil',
     products: [{ id: 'camaron-grande', name: 'Camarón grande crudo', amount: '400 gramos' }],
     ingredients: [
-      '400 gramos de pasta larga', '1 caja de crema de leche de 200 mililitros', '4 dientes de ajo',
+      '400 gramos de pasta corta tipo penne o pasta larga', '1 caja de crema de leche de 200 mililitros', '4 dientes de ajo',
       'Media cebolla', '1 taza de tomates cherry', '60 gramos de queso parmesano rallado',
-      '2 cucharadas de mantequilla', 'Albahaca o perejil', 'Sal y pimienta',
+      '2 cucharadas de mantequilla', 'Perejil o albahaca', 'Ají en hojuelas al gusto, opcional', 'Sal y pimienta',
     ],
     steps: [
       'Cocina la pasta en abundante agua con sal según el paquete. Antes de escurrir, guarda una taza del agua de la cocción.',
@@ -160,7 +160,7 @@ const BASE: RecipeBase[] = [
       '1 cebolla cabezona', '1 pimentón rojo', '3 dientes de ajo', '2 tomates maduros',
       '1 lata de leche de coco de 400 mililitros', '1 caja de crema de leche de 200 mililitros',
       '2 tazas de caldo de pescado o agua', 'Media taza de vino blanco, opcional',
-      '1 cucharadita de color o achiote', '1 cucharada de mantequilla', 'Cilantro picado', 'Sal y pimienta',
+      '1 cucharadita de color o achiote', '1 cucharada de mantequilla', 'Almejas, mejillones o pulpo, opcional', 'Cilantro o perejil picado', 'Sal y pimienta',
       'Arroz blanco y patacones para acompañar',
     ],
     steps: [
@@ -182,7 +182,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'salmon-porcionado', name: 'Salmón porcionado', amount: '4 porciones, unos 800 gramos' }],
     ingredients: [
       '2 limones', '3 dientes de ajo', '3 cucharadas de aceite de oliva', '1 cucharadita de miel',
-      '1 cucharadita de eneldo o tomillo seco', 'Sal y pimienta', 'Espárragos o papas criollas para acompañar',
+      '1 cucharadita de eneldo o tomillo seco', 'Perejil fresco picado', 'Sal y pimienta', 'Espárragos o papas criollas para acompañar',
     ],
     steps: [
       'Descongela el salmón en la nevera desde la noche anterior y precalienta el horno a 200 grados.',
@@ -203,7 +203,7 @@ const BASE: RecipeBase[] = [
     ingredients: [
       'Media taza de salsa de soya', '3 cucharadas de azúcar morena o miel', '2 cucharadas de jugo de naranja o vinagre de arroz',
       '1 cucharadita de jengibre rallado', '2 dientes de ajo rallados', '1 cucharadita de fécula de maíz disuelta en 2 cucharadas de agua',
-      'Ajonjolí y cebollín para decorar', 'Aceite', 'Arroz blanco para acompañar',
+      'Ajonjolí y cebollín para decorar', 'Aceite', 'Arroz blanco y brócoli al vapor para acompañar',
     ],
     steps: [
       'Mezcla la soya, el azúcar, el jugo de naranja, el jengibre y el ajo. Esa es la salsa.',
@@ -223,7 +223,7 @@ const BASE: RecipeBase[] = [
     ingredients: [
       '4 cucharadas de ajonjolí blanco y negro', '2 cucharadas de salsa de soya', 'Jugo de 1 limón',
       '1 cucharadita de aceite de ajonjolí', '1 cucharadita de jengibre rallado', 'Aceite', 'Sal y pimienta',
-      'Hojas verdes y aguacate para acompañar',
+      'Perejil fresco', 'Coles de Bruselas salteadas, hojas verdes o aguacate para acompañar',
     ],
     steps: [
       'Descongela el atún en la nevera y sécalo muy bien con toallas de papel.',
@@ -243,7 +243,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'tilapia-filete-5-7', name: 'Filete de tilapia 5/7', amount: '800 gramos' }],
     ingredients: [
       '4 dientes de ajo', '2 limones', '3 cucharadas de mantequilla', '1 cucharada de aceite',
-      '3 cucharadas de harina de trigo, opcional', '1 cucharada de perejil picado', 'Sal, pimienta y una pizca de comino',
+      '3 cucharadas de harina de trigo, opcional', '1 cucharada de perejil picado', 'Media cebolla y 1 calabacín en cubos para la salsa, opcional', 'Sal, pimienta y una pizca de comino',
       'Arroz con coco y ensalada para acompañar',
     ],
     steps: [
@@ -262,7 +262,7 @@ const BASE: RecipeBase[] = [
     tag: 'Pescados', minutes: 35, servings: 4, level: 'Media',
     products: [{ id: 'basa-filete', name: 'Filete de basa', amount: '800 gramos' }],
     ingredients: [
-      '1 lata de leche de coco de 400 mililitros', '1 cebolla cabezona', '1 pimentón rojo', '2 tomates',
+      '1 lata de leche de coco de 400 mililitros', '1 cebolla cabezona', '1 pimentón rojo y 1 verde', '2 tomates',
       '3 dientes de ajo', '1 cucharadita de color o achiote', 'Jugo de 1 limón', 'Cilantro picado',
       'Aceite, sal y pimienta', 'Arroz blanco y patacones para acompañar',
     ],
@@ -283,7 +283,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'trucha-mariposa', name: 'Trucha mariposa', amount: '4 truchas, cerca de 1 kilo' }],
     ingredients: [
       'Media taza de almendras fileteadas', '4 cucharadas de mantequilla', '3 dientes de ajo picados',
-      '2 limones', '2 cucharadas de harina de trigo', 'Perejil picado', 'Sal y pimienta',
+      '2 limones', '2 cucharadas de harina de trigo', 'Perejil picado y tomillo fresco', 'Sal y pimienta',
       'Papas al vapor y ensalada para acompañar',
     ],
     steps: [
@@ -325,7 +325,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'salmon-cubos', name: 'Cubos de salmón', amount: '300 gramos' }],
     ingredients: [
       '1 taza de arroz para sushi o arroz blanco', '2 cucharadas de vinagre de arroz', '1 aguacate', '1 pepino',
-      '1 zanahoria', '1 mango, opcional', '3 cucharadas de salsa de soya', '1 cucharadita de aceite de ajonjolí',
+      '1 zanahoria', '1 mango, opcional', 'Rábanos, repollo morado y edamame, opcional', 'Alga nori en tiras, opcional', '3 cucharadas de salsa de soya', '1 cucharadita de aceite de ajonjolí',
       'Ajonjolí y cebollín', '2 cucharadas de mayonesa con sriracha, opcional',
     ],
     steps: [
@@ -347,7 +347,7 @@ const BASE: RecipeBase[] = [
     ingredients: [
       '1 taza de arroz para sushi o arroz blanco', '2 cucharadas de vinagre de arroz', '3 cucharadas de mayonesa',
       '1 a 2 cucharaditas de sriracha', '2 cucharadas de salsa de soya', '1 cucharadita de aceite de ajonjolí',
-      '1 aguacate', '1 pepino', 'Medio repollo morado pequeño', 'Maíz tierno', 'Ajonjolí y cebollín',
+      '1 aguacate', '1 pepino', '1 zanahoria rallada', 'Edamame, opcional', 'Medio repollo morado pequeño', 'Maíz tierno', 'Ajonjolí y cebollín',
     ],
     steps: [
       'Cocina el arroz, mézclalo con el vinagre y déjalo enfriar.',
@@ -367,7 +367,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'palmito-surimi', name: 'Palmito de surimi', amount: '1 libra' }],
     ingredients: [
       '1 pepino', '1 mango maduro pero firme', '1 zanahoria', 'Media taza de mayonesa',
-      '1 cucharadita de sriracha', 'Jugo de medio limón', '1 cucharadita de salsa de soya', 'Ajonjolí y cebollín',
+      '1 cucharadita de sriracha', 'Jugo de medio limón', '1 cucharadita de salsa de soya', 'Ajonjolí blanco y negro', 'Cebollín picado',
     ],
     steps: [
       'Descongela el surimi en la nevera. Ya viene cocido, no hay que cocinarlo.',
@@ -386,7 +386,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'calamar-anillos-crudos', name: 'Anillos de calamar', amount: '1 libra' }],
     ingredients: [
       '1 taza de harina de trigo, y un poco más para enharinar', 'Media cucharadita de polvo de hornear', '1 huevo',
-      'Tres cuartos de taza de agua con gas o cerveza bien fría', 'Aceite para freír', 'Sal', 'Limones',
+      'Tres cuartos de taza de agua con gas o cerveza bien fría', 'Aceite para freír', 'Sal', 'Limones', 'Perejil fresco picado',
       'Mayonesa con ajo para acompañar',
     ],
     steps: [
@@ -410,7 +410,7 @@ const BASE: RecipeBase[] = [
     ],
     ingredients: [
       '2 cucharadas de aceite', 'Media taza de agua', '3 cucharadas de salsa de soya', '1 cucharada de vinagre de arroz',
-      '1 cucharadita de aceite de ajonjolí', 'Ají en hojuelas al gusto', 'Cebollín picado',
+      '1 cucharadita de aceite de ajonjolí', 'Ají en hojuelas al gusto', 'Cebollín picado', 'Ajonjolí y cilantro para decorar',
     ],
     steps: [
       'No las descongeles: las gyozas se cocinan congeladas.',
@@ -428,7 +428,7 @@ const BASE: RecipeBase[] = [
     tag: 'Para picar', minutes: 25, servings: 4, level: 'Fácil',
     products: [{ id: 'deditos-tilapia-apanados', name: 'Deditos de tilapia apanados finas hierbas', amount: '1 libra' }],
     ingredients: [
-      '8 tortillas de maíz o de trigo', 'Un cuarto de repollo morado', '1 cebolla morada', '1 aguacate',
+      '8 tortillas de maíz o de trigo', 'Un cuarto de repollo morado y uno de repollo blanco', '1 zanahoria rallada', '1 cebolla morada', '1 aguacate',
       'Cilantro', '3 limones', 'Media taza de mayonesa', '2 cucharadas de crema agria o yogur natural',
       '1 cucharadita de chipotle o salsa picante', 'Sal',
     ],
@@ -453,7 +453,7 @@ const BASE: RecipeBase[] = [
     ],
     ingredients: [
       'Media taza de mayonesa', '2 cucharadas de pepinillos picados', '1 cucharada de cebolla picada fina',
-      'Jugo de 1 limón', 'Perejil picado', '3 cucharadas de salsa de tomate', 'Limones para servir', 'Sal',
+      'Jugo de 1 limón', 'Perejil picado', '3 cucharadas de salsa de tomate', 'Limones para servir', 'Mejillones gratinados con queso, opcional', 'Trocitos de pescado a la plancha, opcional', 'Sal',
     ],
     steps: [
       'Salsa tártara: mezcla la mitad de la mayonesa con los pepinillos, la cebolla, el limón y el perejil.',

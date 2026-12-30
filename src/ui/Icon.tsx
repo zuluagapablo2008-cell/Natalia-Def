@@ -3,6 +3,7 @@ import type { SVGProps } from 'react'
 /** Íconos de trazo, del mismo grosor en toda la tienda y el panel. */
 const PATHS: Record<string, string> = {
   cart: 'M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2 M10 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z M18 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
+  chef: 'M6 14a4 4 0 0 1 1.7-7.6 4.6 4.6 0 0 1 8.6 0A4 4 0 0 1 18 14v6H6Z M6 17h12',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z M21 21l-4.3-4.3',
   close: 'M18 6 6 18 M6 6l12 12',
   plus: 'M12 5v14 M5 12h14',

@@ -67,8 +67,8 @@ function Header() {
         <HScroll as="nav" wrapClass="hs-hdr-nav" className="hdr-nav glider" scrollRef={navRef} active={pathname} aria-label="Categorías">
           <NavLink to="/tienda" end>Todo</NavLink>
           {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
-          <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
         </HScroll>
+        <NavLink to="/recetas" className="hdr-recipes hdr-recipes-top"><Icon name="chef" size={17} /> Recetas</NavLink>
         <div className="hdr-actions">
           <button className="icon-btn" aria-label="Buscar" onClick={() => setSearching(s => !s)}><Icon name="search" /></button>
           <Link to="/favoritos" className="icon-btn hdr-fav" aria-label={`Favoritos, ${fav.ids.length}`}>
@@ -92,11 +92,13 @@ function Header() {
           <button type="submit" className="btn btn-primary btn-sm">Buscar</button>
         </form>
       )}
-      <HScroll as="nav" wrapClass="hs-hdr-chips" className="hdr-chips glider" scrollRef={chipsRef} active={pathname} aria-label="Categorías">
-        <NavLink to="/tienda" end>Todo</NavLink>
-        {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
-        <NavLink to="/recetas" className="nav-recipes">Recetas</NavLink>
-      </HScroll>
+      <div className="hdr-chips-row">
+        <HScroll as="nav" wrapClass="hs-hdr-chips" className="hdr-chips glider" scrollRef={chipsRef} active={pathname} aria-label="Categorías">
+          <NavLink to="/tienda" end>Todo</NavLink>
+          {sorted.map(c => <NavLink key={c.id} to={`/categoria/${c.slug}`}>{c.name}</NavLink>)}
+        </HScroll>
+        <NavLink to="/recetas" className="hdr-recipes"><Icon name="chef" size={16} /> Recetas</NavLink>
+      </div>
     </header>
   )
 }

@@ -99,11 +99,33 @@ export function Home() {
       <section className="steps-band">
         <div className="wrap">
           <h2 className="display h-sec" data-reveal>Así de <em>fácil</em></h2>
-          <ol className="steps" data-stagger>
+          <div className="steps-wrap" data-reveal>
+            <div className="steps-track" aria-hidden="true">
+              <span className="steps-dot" /><span className="steps-dot" /><span className="steps-dot" />
+              <span className="steps-swim">
+                <svg viewBox="0 0 124 48" width="124" height="48">
+                  <g className="sw-knife">
+                    <rect x="2" y="20" width="15" height="8" rx="3" fill="#0a2e35" stroke="#fbf8f4" strokeWidth="1.5" />
+                    <circle cx="7" cy="24" r="1.2" fill="#fbf8f4" /><circle cx="12" cy="24" r="1.2" fill="#fbf8f4" />
+                    <path d="M17 19h15c6 0 10 2.4 11 5-1 2.6-5 5-11 5H17Z" fill="#dfe6e8" />
+                    <path d="M17 26h20" stroke="#ffffff" strokeWidth="1.4" opacity=".8" />
+                  </g>
+                  <g className="sw-fish">
+                    <path className="sw-tail" d="M60 24 47 12c2 5 2 19 0 24Z" fill="#e2643f" />
+                    <path d="M58 24c9-11 27-15 44-11 8 2 15 6 19 11-4 5-11 9-19 11-17 4-35 0-44-11Z" fill="#f07b5a" />
+                    <path d="M62 27c12 7 32 9 46 4 4-1 8-3 11-5-5 6-11 9-19 11-15 3-30 0-38-10Z" fill="#f5a083" />
+                    <path d="M78 15c-3 6-3 12 0 18 M88 13c-3 7-3 15 0 22 M98 13c-2 7-2 15 0 22" stroke="#fbf8f4" strokeWidth="1.6" fill="none" opacity=".55" strokeLinecap="round" />
+                    <circle cx="110" cy="21" r="2.6" fill="#0a2e35" /><circle cx="111" cy="20" r=".9" fill="#fff" />
+                  </g>
+                </svg>
+              </span>
+            </div>
+            <ol className="steps">
             <li><span className="step-n">1</span><strong>Elige tus productos</strong><p>Escoge el corte y la presentación que necesitas.</p></li>
             <li><span className="step-n">2</span><strong>Paga como prefieras</strong><p>En línea con tarjeta, PSE o Nequi, o al recibir.</p></li>
             <li><span className="step-n">3</span><strong>Recíbelo en frío</strong><p>Lo llevamos a tu puerta y sigues tu pedido en tiempo real.</p></li>
-          </ol>
+            </ol>
+          </div>
         </div>
       </section>
       </div>
