@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useCatalog } from '../../data/hooks.tsx'
 import { sellable } from '../../domain/pricing.ts'
@@ -9,6 +10,47 @@ import { RecipeCard } from './Recipes.tsx'
 
 const HOME_RECIPES = ['camarones-al-ajillo', 'salmon-teriyaki', 'poke-de-salmon']
 
+/**
+ * El salmón de "Así de fácil" avanza con el scroll: su posición es lo que se ha recorrido
+ * de la sección, de 0 a 1, y enciende el paso por el que va pasando.
+ */
+function useScrollSwim() {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let frame = 0
+    let still = 0
+    const update = () => {
+      frame = 0
+      const r = el.getBoundingClientRect()
+      const vh = window.innerHeight
+      // Empieza cuando la sección asoma abajo y termina cuando sale por arriba o se acaba la página.
+      const startY = scrollY + r.top - vh * 0.9
+      const endY = Math.min(document.documentElement.scrollHeight - vh, scrollY + r.bottom - vh * 0.4)
+      const p = endY <= startY ? 1 : Math.min(1, Math.max(0, (scrollY - startY) / (endY - startY)))
+      el.style.setProperty('--swim', p.toFixed(4))
+      el.dataset.step = String(p < 0.34 ? 1 : p < 0.67 ? 2 : 3)
+    }
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(update)
+      el.classList.add('is-swimming')
+      clearTimeout(still)
+      still = window.setTimeout(() => el.classList.remove('is-swimming'), 350)
+    }
+    update()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      cancelAnimationFrame(frame)
+      clearTimeout(still)
+    }
+  }, [])
+  return ref
+}
+
 export function Home() {
   const catalog = useCatalog()
   const live = catalog.products.filter(p => sellable(p, catalog))
@@ -18,6 +60,7 @@ export function Home() {
   const cats = catalog.categories.filter(c => live.some(p => p.categoryId === c.id)).sort((a, b) => a.position - b.position)
   const ideas = RECIPES.filter(r => HOME_RECIPES.includes(r.slug))
   const { settings } = catalog
+  const swimRef = useScrollSwim()
 
   return (
     <>
@@ -99,7 +142,7 @@ export function Home() {
       <section className="steps-band">
         <div className="wrap">
           <h2 className="display h-sec" data-reveal>Así de <em>fácil</em></h2>
-          <div className="steps-wrap" data-reveal>
+          <div className="steps-wrap" data-reveal data-step="1" ref={swimRef}>
             <div className="steps-track" aria-hidden="true">
               <span className="steps-dot" /><span className="steps-dot" /><span className="steps-dot" />
               <span className="steps-swim">

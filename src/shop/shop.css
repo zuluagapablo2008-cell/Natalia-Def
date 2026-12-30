@@ -838,55 +838,40 @@ a:hover > .logo .logo-mark { transform: rotate(-8deg) scale(1.05); }
   .hdr-chips-row .hdr-recipes.active, .hdr-chips-row .hdr-recipes:hover { background: none; color: var(--brand-ink); }
 }
 
-/* Así de fácil: un salmón con su cuchillo nada de un paso al siguiente y enciende cada uno. */
-.steps-wrap { position: relative; }
+/* Así de fácil: un salmón con su cuchillo avanza con el scroll y enciende el paso por el que va. */
+.steps-wrap { position: relative; --swim: 0; }
 .steps-track { position: relative; height: 64px; margin-top: 18px; }
 .steps-track::before { content: ""; position: absolute; left: 16.66%; right: 16.66%; top: 50%; border-top: 2px dashed rgb(251 248 244 / 22%); }
-.steps-dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--brand); border: 2px solid var(--coral-light); }
+.steps-dot { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--brand); border: 2px solid var(--coral-light); transition: background .4s; }
 .steps-dot:nth-child(1) { left: 16.66%; } .steps-dot:nth-child(2) { left: 50%; } .steps-dot:nth-child(3) { left: 83.33%; }
-.steps-swim { position: absolute; top: 50%; left: 16.66%; width: 132px; height: 52px; margin: -28px 0 0 -84px; animation: swim-x 9s ease-in-out infinite; }
-.steps-swim svg { width: 132px; height: 52px; overflow: visible; animation: swim-bob 1.3s ease-in-out infinite; }
-.sw-tail { transform-origin: 60px 24px; animation: swim-tail .45s ease-in-out infinite alternate; }
-.sw-knife { animation: swim-knife 1.3s ease-in-out infinite; }
+.steps-wrap[data-step="1"] .steps-dot:nth-child(1), .steps-wrap[data-step="2"] .steps-dot:nth-child(-n+2), .steps-wrap[data-step="3"] .steps-dot { background: var(--accent); }
+.steps-swim { position: absolute; top: 50%; left: calc(16.66% + var(--swim) * 66.67%); width: 132px; height: 52px; margin: -28px 0 0 -84px; transition: left .9s cubic-bezier(.22,.8,.3,1), top .9s cubic-bezier(.22,.8,.3,1); }
+.steps-swim svg { width: 132px; height: 52px; overflow: visible; }
+.sw-tail { transform-origin: 60px 24px; transition: transform .3s; }
+.steps-wrap.is-swimming .sw-tail { animation: swim-tail .35s ease-in-out infinite alternate; }
+.steps-wrap.is-swimming .sw-knife { animation: swim-knife .7s ease-in-out infinite; }
 .steps-wrap .steps { margin-top: 6px; }
-.steps li { transition: background .3s, border-color .3s; }
-.steps li { animation: step-on 9s ease-in-out infinite; }
-.steps li:nth-child(2) { animation-delay: 3s; }
-.steps li:nth-child(3) { animation-delay: 6s; }
-.steps li .step-n { animation: step-n-on 9s ease-in-out infinite; animation-delay: inherit; }
-@keyframes swim-x {
-  0% { left: 16.66%; opacity: 0; } 5% { opacity: 1; } 22% { left: 16.66%; }
-  33.3% { left: 50%; } 55.5% { left: 50%; } 66.6% { left: 83.33%; }
-  88% { left: 83.33%; opacity: 1; } 95%, 100% { left: 83.33%; opacity: 0; }
+.steps li { transition: background .4s, border-color .4s, box-shadow .4s; }
+.steps li .step-n { transition: transform .4s, box-shadow .4s; }
+.steps-wrap[data-step="1"] .steps li:nth-child(1), .steps-wrap[data-step="2"] .steps li:nth-child(2), .steps-wrap[data-step="3"] .steps li:nth-child(3) {
+  background: rgb(240 123 90 / 18%); border-color: var(--accent); box-shadow: 0 10px 30px rgb(240 123 90 / 18%);
 }
-@keyframes swim-y {
-  0% { top: 16.66%; opacity: 0; } 5% { opacity: 1; } 22% { top: 16.66%; }
-  33.3% { top: 50%; } 55.5% { top: 50%; } 66.6% { top: 83.33%; }
-  88% { top: 83.33%; opacity: 1; } 95%, 100% { top: 83.33%; opacity: 0; }
+.steps-wrap[data-step="1"] .steps li:nth-child(1) .step-n, .steps-wrap[data-step="2"] .steps li:nth-child(2) .step-n, .steps-wrap[data-step="3"] .steps li:nth-child(3) .step-n {
+  transform: scale(1.12); box-shadow: 0 0 0 6px rgb(240 123 90 / 25%);
 }
-@keyframes swim-bob { 50% { transform: translateY(-3px); } }
-@keyframes swim-tail { from { transform: scaleY(.8) rotate(-6deg); } to { transform: scaleY(1.05) rotate(6deg); } }
+@keyframes swim-tail { from { transform: scaleY(.8) rotate(-7deg); } to { transform: scaleY(1.05) rotate(7deg); } }
 @keyframes swim-knife { 50% { transform: translate(2px, 2px) rotate(-4deg); } }
-@keyframes step-on {
-  0%, 20% { background: rgb(240 123 90 / 18%); border-color: var(--accent); box-shadow: 0 10px 30px rgb(240 123 90 / 18%); }
-  26%, 100% { background: rgb(255 255 255 / 6%); border-color: rgb(255 255 255 / 12%); box-shadow: none; }
-}
-@keyframes step-n-on {
-  0%, 20% { transform: scale(1.12); box-shadow: 0 0 0 6px rgb(240 123 90 / 25%); }
-  26%, 100% { transform: none; box-shadow: none; }
-}
 @media (max-width: 760px) {
-  .steps-wrap { padding-left: 50px; }
+  .steps-wrap { padding-left: 50px; margin-top: 28px; }
+  .steps-wrap .steps { margin-top: 0; }
   .steps-track { position: absolute; left: 0; top: 0; bottom: 0; width: 40px; height: auto; margin: 0; }
   .steps-track::before { left: 50%; right: auto; top: 16.66%; bottom: 16.66%; border-top: 0; border-left: 2px dashed rgb(251 248 244 / 22%); }
   .steps-dot { left: 50% !important; top: auto; margin: -6px 0 0 -6px; }
   .steps-dot:nth-child(1) { top: 16.66%; } .steps-dot:nth-child(2) { top: 50%; } .steps-dot:nth-child(3) { top: 83.33%; }
-  .steps-swim { left: 50%; top: 16.66%; width: 96px; height: 38px; margin: -19px 0 0 -48px; transform: rotate(90deg); animation-name: swim-y; }
+  .steps-swim { left: 50%; top: calc(16.66% + var(--swim) * 66.67%); width: 96px; height: 38px; margin: -19px 0 0 -48px; transform: rotate(90deg); }
   .steps-swim svg { width: 96px; height: 38px; }
-  .steps-wrap { margin-top: 28px; }
-  .steps-wrap .steps { margin-top: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .steps-swim, .steps-swim svg, .sw-tail, .sw-knife, .steps li, .steps li .step-n { animation: none; }
-  .steps-swim { opacity: 1; }
+  .steps-swim { transition: none; }
+  .steps-wrap.is-swimming .sw-tail, .steps-wrap.is-swimming .sw-knife { animation: none; }
 }
