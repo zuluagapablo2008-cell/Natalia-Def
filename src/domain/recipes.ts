@@ -114,7 +114,7 @@ const BASE: RecipeBase[] = [
     products: [{ id: 'langostino-16-20', name: 'Langostino 16/20 crudo', amount: '500 gramos' }],
     ingredients: [
       '4 cucharadas de mantequilla', '5 dientes de ajo picados', 'Ralladura y jugo de 1 limón',
-      '1 cucharada de perejil picado', 'Una pizca de paprika', '1 cucharada de aceite', 'Sal y pimienta',
+      '1 cucharada de perejil picado', 'Una pizca de paprika', 'Ají en hojuelas al gusto, opcional', '1 cucharada de aceite', 'Sal y pimienta',
     ],
     steps: [
       'Descongela los langostinos en la nevera. Puedes dejarles la cáscara para más sabor, o pelarlos dejando la colita.',

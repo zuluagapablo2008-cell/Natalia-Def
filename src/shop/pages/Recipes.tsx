@@ -26,7 +26,7 @@ function buyable(catalog: Catalog, p: Product) {
 
 /** Recetas que ya tienen foto del plato servido en public/fotos/recetas. */
 const RECIPE_PHOTOS = new Set<string>([
-  'ceviche-de-camaron', 'camarones-al-ajillo', 'arroz-con-camarones', 'pasta-camarones-cremosa', 'cazuela-de-mariscos', 'salmon-al-horno-limon', 'salmon-teriyaki', 'atun-sellado-ajonjoli', 'tilapia-al-limon-y-ajo', 'basa-en-salsa-de-coco', 'trucha-con-almendras', 'sudado-de-pescado', 'poke-de-salmon', 'bowl-de-atun-picante', 'ensalada-de-surimi', 'calamares-a-la-romana', 'gyozas-doradas', 'tacos-de-pescado', 'picada-de-mar',
+  'ceviche-de-camaron', 'camarones-al-ajillo', 'arroz-con-camarones', 'langostinos-mantequilla-ajo', 'pasta-camarones-cremosa', 'cazuela-de-mariscos', 'salmon-al-horno-limon', 'salmon-teriyaki', 'atun-sellado-ajonjoli', 'tilapia-al-limon-y-ajo', 'basa-en-salsa-de-coco', 'trucha-con-almendras', 'sudado-de-pescado', 'poke-de-salmon', 'bowl-de-atun-picante', 'ensalada-de-surimi', 'calamares-a-la-romana', 'gyozas-doradas', 'tacos-de-pescado', 'picada-de-mar',
 ])
 
 /** Foto de la receta: la del plato servido, si no la del producto principal, o su ilustración. */
