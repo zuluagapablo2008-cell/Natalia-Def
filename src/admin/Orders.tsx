@@ -64,12 +64,21 @@ function OrderCard({ o, onOpen }: { o: Order; onOpen: () => void }) {
         <div className="ocard-total num">
           {money(o.total)}
           {collect > 0 && o.status !== 'cancelado' && <span className="ocard-cod">Contra entrega</span>}
+          {o.payment.status === 'aprobado'
+            ? <span className="ocard-pay is-ok"><Icon name="check" size={13} /> Pago aprobado</span>
+            : o.payment.method !== 'contraentrega' && o.status !== 'cancelado' && <span className="ocard-pay">Pago pendiente</span>}
         </div>
       </button>
       {action && (
         <button className="btn btn-primary btn-sm ocard-next" onClick={next} disabled={busy}>
           {busy ? <Spinner /> : <>{action} <Icon name="right" size={16} /></>}
         </button>
+      )}
+      {o.deliveryToken && o.status !== 'cancelado' && o.status !== 'entregado' && (
+        <a className="btn btn-wa btn-sm ocard-link" target="_blank" rel="noreferrer"
+          href={`https://wa.me/?text=${encodeURIComponent(deliveryMessage(o, deliveryLink(o.deliveryToken)))}`}>
+          <WhatsAppIcon size={16} /> Enviar link al domiciliario
+        </a>
       )}
     </article>
   )

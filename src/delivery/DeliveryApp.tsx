@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { phoneDisplay, whatsappLink } from '../brand.ts'
 import { useStore } from '../data/hooks.tsx'
+import { amountLabel } from '../domain/pricing.ts'
 import { money } from '../domain/util.ts'
 import type { CashMethod, DeliveryAction, DeliveryView } from '../domain/types.ts'
 import { Icon, WhatsAppIcon } from '../ui/Icon.tsx'
@@ -64,42 +65,68 @@ export function DeliveryApp({ token }: { token: string }) {
   const delivered = o.status === 'entregado'
   const onTheWay = o.status === 'enviado'
 
+  const mainAction = !cancelled && !delivered && (onTheWay ? (
+    confirm ? (
+      <div className="dcard-confirm">
+        <span>¿Entregaste el pedido a {first}?</span>
+        {o.collect > 0 && (
+          <div className="dl-cash" role="radiogroup" aria-label="Cómo te pagaron">
+            {(['efectivo', 'transferencia'] as const).map(c => (
+              <button key={c} role="radio" aria-checked={cash === c} className={`pay-m ${cash === c ? 'on' : ''}`} onClick={() => setCash(c)}>
+                <strong>{c === 'efectivo' ? 'Me pagó en efectivo' : 'Me pagó por transferencia'}</strong>
+              </button>
+            ))}
+          </div>
+        )}
+        <div>
+          <button className="btn btn-ghost" disabled={busy} onClick={() => setConfirm(false)}>No</button>
+          <button className="btn btn-accent" disabled={busy || (o.collect > 0 && !cash)} onClick={() => run('entregado')}>{busy ? <Spinner /> : 'Sí, entregado'}</button>
+        </div>
+      </div>
+    ) : (
+      <>
+        <button className="btn dl-big dl-go" onClick={() => setConfirm(true)}><Icon name="check" size={22} /> Marcar como entregado</button>
+        <p className="dl-hint">Tócalo cuando el cliente tenga el pedido en la mano.</p>
+      </>
+    )
+  ) : (
+    <>
+      <button className="btn dl-big dl-go" disabled={busy} onClick={() => run('salio')}>
+        {busy ? <Spinner /> : <><Icon name="truck" size={22} /> Ya salí</>}
+      </button>
+      <p className="dl-hint">Tócalo cuando salgas con el pedido. Al cliente y a la tienda les aparece que va en camino.</p>
+    </>
+  ))
+
   return (
     <div className="dl">
       <header className="dl-top"><Logo /><span className="faint small">Entrega</span></header>
       <main className="dl-main">
         <div className="dl-hello">
-          <h1 className="display">Pedido #{o.num}</h1>
-          <p className="faint">{delivered ? 'Este pedido ya se entregó.' : cancelled ? 'Este pedido fue cancelado.' : onTheWay ? 'Vas en camino.' : 'Recógelo en la tienda y marca cuando salgas.'}</p>
+          <span className="faint small">Entrega de {o.store.name}</span>
+          <h1 className="display">#{o.num}</h1>
+          {(delivered || cancelled) && <p className="faint">{delivered ? 'Este pedido ya se entregó.' : 'Este pedido fue cancelado.'}</p>}
         </div>
         {error && <p className="co-fail"><Icon name="alert" size={17} /> {error}</p>}
 
         {cancelled ? (
           <div className="dl-alert"><Icon name="alert" size={20} /> No lo entregues. Si ya lo tienes, devuélvelo a la tienda.</div>
-        ) : o.collect > 0 ? (
-          <div className="dl-collect">
-            <span>Cobrar al entregar</span>
-            <strong className="num">{money(o.collect)}</strong>
-            <small>En efectivo o por transferencia</small>
-          </div>
         ) : (
-          <div className="dl-paid"><Icon name="shield" size={20} /> {delivered && o.payment.method === 'contraentrega' ? `Cobrado en ${o.payment.cashMethod ?? 'efectivo'}.` : 'Ya está pagado. No cobres nada.'}</div>
+          <section className="dl-box">
+            {mainAction}
+            <a className="btn dl-big dl-map" href={mapsLink(o)} target="_blank" rel="noreferrer"><Icon name="pin" size={22} /> Abrir dirección en el mapa</a>
+            {!delivered && (
+              <p className="dl-check"><Icon name="pin" size={17} /> Antes de salir, corrobora que la dirección del mapa coincida con la de abajo. Si ves algo raro, llama o escribe al cliente.</p>
+            )}
+          </section>
         )}
 
-        <article className="dcard">
+        <section className="dl-box">
+          <h2 className="dl-h">Entregar a</h2>
           <div className="dcard-who">
             <strong>{o.customer.name}</strong>
-            <span className="faint">{phoneDisplay(o.customer.phone)}</span>
+            <span>{phoneDisplay(o.customer.phone)}</span>
           </div>
-          <a className="dcard-addr" href={mapsLink(o)} target="_blank" rel="noreferrer">
-            <Icon name="pin" size={20} />
-            <div>
-              <strong>{o.address}</strong>
-              <span>{o.zoneName}</span>
-              {o.notes && <span className="dcard-notes">{o.notes}</span>}
-            </div>
-            <span className="dcard-go">Cómo llegar <Icon name="external" size={14} /></span>
-          </a>
           <div className="dcard-contact">
             <a className="btn btn-ghost btn-sm" href={`tel:${o.customer.phone.replace(/\D/g, '')}`}><Icon name="phone" size={16} /> Llamar</a>
             <a className="btn btn-wa btn-sm" target="_blank" rel="noreferrer"
@@ -107,37 +134,37 @@ export function DeliveryApp({ token }: { token: string }) {
               <WhatsAppIcon size={16} /> WhatsApp
             </a>
           </div>
-          <ul className="dcard-lines">
-            {o.lines.map(l => <li key={`${l.productId}:${l.presentationId}`}><span className="dcard-qty">{l.qty}</span> {l.name} <span className="faint">{l.presentation}</span></li>)}
-          </ul>
-        </article>
-
-        {!cancelled && !delivered && (onTheWay ? (
-          confirm ? (
-            <div className="dcard-confirm">
-              <span>¿Entregaste el pedido a {first}?</span>
-              {o.collect > 0 && (
-                <div className="dl-cash" role="radiogroup" aria-label="Cómo te pagaron">
-                  {(['efectivo', 'transferencia'] as const).map(c => (
-                    <button key={c} role="radio" aria-checked={cash === c} className={`pay-m ${cash === c ? 'on' : ''}`} onClick={() => setCash(c)}>
-                      <strong>{c === 'efectivo' ? 'Me pagó en efectivo' : 'Me pagó por transferencia'}</strong>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div>
-                <button className="btn btn-ghost" disabled={busy} onClick={() => setConfirm(false)}>No</button>
-                <button className="btn btn-accent" disabled={busy || (o.collect > 0 && !cash)} onClick={() => run('entregado')}>{busy ? <Spinner /> : 'Sí, entregado'}</button>
-              </div>
+          <div className="dcard-addr">
+            <Icon name="pin" size={20} />
+            <div>
+              <strong>{o.address}</strong>
+              <span>{o.zoneName}, {o.store.city}</span>
+              {o.notes && <span className="dcard-notes">{o.notes}</span>}
             </div>
-          ) : (
-            <button className="btn btn-accent btn-lg btn-block" onClick={() => setConfirm(true)}><Icon name="check" size={19} /> Marcar como entregado</button>
-          )
-        ) : (
-          <button className="btn btn-primary btn-lg btn-block" disabled={busy} onClick={() => run('salio')}>
-            {busy ? <Spinner /> : <><Icon name="truck" size={19} /> Salí con el pedido</>}
-          </button>
-        ))}
+          </div>
+        </section>
+
+        {!cancelled && (
+          <section className="dl-box">
+            <h2 className="dl-h">Cobro</h2>
+            {o.collect > 0 ? (
+              <div className="dl-collect">
+                <span>Cobrar al entregar</span>
+                <strong className="num">{money(o.collect)}</strong>
+                <small>En efectivo o por transferencia</small>
+              </div>
+            ) : (
+              <p className="dl-paid"><Icon name="shield" size={20} /> {delivered && o.payment.method === 'contraentrega' ? `Cobrado en ${o.payment.cashMethod ?? 'efectivo'}.` : 'El cliente ya pagó en línea. No cobres nada.'}</p>
+            )}
+          </section>
+        )}
+
+        <section className="dl-box">
+          <h2 className="dl-h">Lo que llevas</h2>
+          <ul className="dl-lines">
+            {o.lines.map(l => <li key={`${l.productId}:${l.presentationId}`}><strong>{amountLabel(l.presentation, l.qty)}</strong> de {l.name}</li>)}
+          </ul>
+        </section>
 
         <a className="dl-help" href={whatsappLink(`Hola, llevo el pedido #${o.num} y tengo una pregunta.`, o.store.whatsapp)} target="_blank" rel="noreferrer">
           <WhatsAppIcon size={18} /> Escribirle a la tienda

@@ -323,3 +323,9 @@ body:has(.adm), body:has(.login) { background: #f3f0eb; }
 }
 .bars-top strong .faint { white-space: nowrap; font-weight: 600; }
 .top-main .ink { white-space: nowrap; }
+
+/* Estado del pago a la derecha del total, y el enlace del domiciliario debajo de la acción. */
+.ocard-pay { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); white-space: nowrap; }
+.ocard-pay.is-ok { background: var(--ok-soft); color: var(--ok); }
+.ocard-next + .ocard-link { margin-top: -4px; }
+.ocard-link { margin: 0 12px 12px; }
