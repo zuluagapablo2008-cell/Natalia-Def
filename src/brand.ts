@@ -9,7 +9,7 @@ export const BRAND = {
   name: 'G&O Market',
   tagline: 'Del mar a tu cocina',
   /** Frase grande de la portada. */
-  heroTitle: 'Salmón y mariscos frescos, en tu puerta hoy',
+  heroTitle: 'Cocina *como en el mar,* sin salir de casa',
   heroText: 'Cortes listos para cocinar en casa, empacados al vacío y entregados en frío.',
   city: 'Medellín',
   /** WhatsApp de la tienda en formato internacional, solo números. */

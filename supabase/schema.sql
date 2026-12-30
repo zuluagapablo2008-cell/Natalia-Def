@@ -44,7 +44,7 @@ insert into public.settings (id) values (1) on conflict (id) do nothing;
 -- Ajustes agregados después: datos de la tienda, portada, domicilio gratis, inventario, políticas y facturación.
 alter table public.settings add column if not exists store_name         text not null default 'G&O Market' check (char_length(store_name) between 1 and 60);
 alter table public.settings add column if not exists tagline            text not null default 'Del mar a tu cocina' check (char_length(tagline) <= 80);
-alter table public.settings add column if not exists hero_title         text not null default 'Salmón y mariscos frescos, en tu puerta hoy' check (char_length(hero_title) <= 120);
+alter table public.settings add column if not exists hero_title         text not null default 'Cocina *como en el mar,* sin salir de casa' check (char_length(hero_title) <= 120);
 alter table public.settings add column if not exists hero_text          text not null default 'Cortes listos para cocinar en casa, empacados al vacío y entregados en frío.' check (char_length(hero_text) <= 240);
 alter table public.settings add column if not exists closed_message     text not null default '' check (char_length(closed_message) <= 200);
 alter table public.settings add column if not exists city               text not null default 'Medellín' check (char_length(city) <= 60);

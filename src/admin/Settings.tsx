@@ -181,7 +181,7 @@ export function SettingsPage() {
 
       <Section title="Portada" text="Lo primero que ve el cliente al entrar.">
         {text('notice', 'Mensaje de la barra superior', { max: 200, hint: 'Déjalo vacío para no mostrar nada' })}
-        {text('heroTitle', 'Título grande', { max: 120 })}
+        {text('heroTitle', 'Título grande', { max: 120, hint: 'Lo que pongas entre asteriscos sale en cursiva coral, por ejemplo Cocina *como en el mar,* sin salir de casa' })}
         <Field label="Texto debajo del título">
           <textarea className="textarea set-short" maxLength={240} value={form.heroText} onChange={e => set('heroText', e.target.value)} />
         </Field>

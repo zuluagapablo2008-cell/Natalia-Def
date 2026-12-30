@@ -51,6 +51,11 @@ function useScrollSwim() {
   return ref
 }
 
+/** Lo que va entre asteriscos en el título sale en cursiva coral: "Cocina *como en el mar,* sin salir de casa". */
+function emphasize(text: string) {
+  return text.split('*').map((part, i) => (i % 2 ? <em key={i}>{part}</em> : part))
+}
+
 export function Home() {
   const catalog = useCatalog()
   const live = catalog.products.filter(p => sellable(p, catalog))
@@ -65,27 +70,29 @@ export function Home() {
   return (
     <>
       <div className="home-dark">
-      <section className="hero">
-        <div className="wrap hero-grid">
-          <div className="hero-copy hero-in">
-            {settings.tagline && <span className="eyebrow">{settings.tagline}</span>}
-            <h1 className="display hero-title">{settings.heroTitle}</h1>
-            <p className="hero-text">{settings.heroText}</p>
-            <div className="hero-cta">
-              <Link to="/tienda" className="btn btn-accent btn-lg">Comprar ahora <Icon name="right" size={18} /></Link>
-            </div>
-            <ul className="hero-trust">
-              <li><Icon name="snow" size={18} /> Entrega en frío</li>
-              <li><Icon name="box" size={18} /> Empacado al vacío</li>
-              <li><Icon name="shield" size={18} /> Pago seguro</li>
-            </ul>
+      <section className="hero hero-sea">
+        <div className="hs-photo" aria-hidden="true">
+          <img src="/fotos/recetas/ceviche-de-camaron.webp" alt="" />
+        </div>
+        <div className="hs-seal hero-in-2" aria-hidden="true">
+          <svg className="hs-ring" viewBox="0 0 150 150">
+            <defs><path id="hs-ring-path" d="M75 75m-58 0a58 58 0 1 1 116 0a58 58 0 1 1-116 0" /></defs>
+            <text><textPath href="#hs-ring-path">CALIDAD DEL MAR · G&amp;O MARKET · MEDELLÍN ·</textPath></text>
+          </svg>
+          <span className="hs-seal-in"><strong>G&amp;O</strong><em>fresco</em></span>
+        </div>
+        <div className="wrap hs-copy hero-in">
+          {settings.tagline && <span className="eyebrow">{settings.tagline}</span>}
+          <h1 className="display hero-title">{emphasize(settings.heroTitle)}</h1>
+          <p className="hero-text">{settings.heroText}</p>
+          <div className="hero-cta">
+            <Link to="/tienda" className="btn btn-accent btn-lg">Comprar ahora <Icon name="right" size={18} /></Link>
           </div>
-          <div className="hero-collage hero-in-2" aria-hidden="true">
-            <img className="hc-a" src="/fotos/salmon-porcionado.webp" alt="" />
-            <img className="hc-b" src="/fotos/camaron-grande.webp" alt="" />
-            <img className="hc-c" src="/fotos/langostino-16-20.webp" alt="" />
-            <span className="hc-badge">Llega<br />en frío</span>
-          </div>
+          <ul className="hero-trust">
+            <li><Icon name="snow" size={18} /> Entrega en frío</li>
+            <li><Icon name="box" size={18} /> Empacado al vacío</li>
+            <li><Icon name="shield" size={18} /> Pago seguro</li>
+          </ul>
         </div>
       </section>
       <svg className="home-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
